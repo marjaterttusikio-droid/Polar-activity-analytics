@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101b2a">
+  <meta name="description" content="Henkilökohtainen Polar-aktiivisuuden analyysisovellus.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <title>Polar Activity Analytics</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">P</span><div><strong>Polar Activity</strong><small>Oma analyysikeskus</small></div></div>
+    <button id="installBtn" class="icon-btn" hidden aria-label="Asenna sovellus">＋</button>
+  </header>
+
+  <main>
+    <section class="welcome">
+      <div>
+        <p class="eyebrow">OMA AKTIIVISUUS</p>
+        <h1>Hei! Tässä päiväsi.</h1>
+        <p class="muted" id="todayLabel"></p>
+      </div>
+      <span class="status-dot" title="Paikallinen sovellus"></span>
+    </section>
+
+    <section class="sync-card">
+      <div class="sync-copy">
+        <span class="mini-label">POLAR-YHTEYS</span>
+        <strong id="syncTitle">Esimerkkitiedot käytössä</strong>
+        <small id="syncText">Polar-yhteyttä ei ole vielä liitetty.</small>
+      </div>
+      <button id="syncBtn" class="primary-btn">Päivitä tiedot</button>
+    </section>
+
+    <nav class="tabs" aria-label="Päänavigaatio">
+      <button class="tab active" data-tab="home">Yhteenveto</button>
+      <button class="tab" data-tab="daily">Arkiliikunta</button>
+      <button class="tab" data-tab="workouts">Harjoitukset</button>
+      <button class="tab" data-tab="data">Omat tiedot</button>
+    </nav>
+
+    <section id="home" class="panel active">
+      <div class="section-heading"><div><p class="eyebrow">TÄNÄÄN</p><h2>Aktiivisuuden yhteenveto</h2></div><span class="chip">Esimerkkidata</span></div>
+      <div class="metric-grid">
+        <article class="metric-card"><span>Askeleet</span><strong id="stepsValue">8 420</strong><small id="stepsGoal">84 % tavoitteesta</small><div class="progress"><i id="stepsProgress" style="width:84%"></i></div></article>
+        <article class="metric-card"><span>Aktiiviset minuutit</span><strong id="minutesValue">96 min</strong><small>Kevyt + reipas aktiivisuus</small><div class="progress"><i style="width:64%"></i></div></article>
+        <article class="metric-card"><span>Harjoitukset</span><strong id="workoutValue">1</strong><small>Tänään kirjattuna</small></article>
+        <article class="metric-card"><span>Liikkumisen energia</span><strong id="caloriesValue">412 kcal</strong><small>Esimerkkiluku</small></article>
+      </div>
+      <article class="card">
+        <div class="card-title"><div><p class="eyebrow">VIIKON KEHITYS</p><h3>Askeleet päivittäin</h3></div><span class="unit">askelta</span></div>
+        <div id="weeklyChart" class="bar-chart" role="img" aria-label="Viikon askelmäärät"></div>
+        <div class="chart-legend"><span><i class="legend-dot"></i> Askeleet</span><span class="muted">Tavoite 10 000 / päivä</span></div>
+      </article>
+      <article class="card insight">
+        <span class="insight-icon">✦</span><div><strong>Oma aktiivisuushavainto</strong><p id="insightText">Tällä viikolla aktiivisuutta on kertynyt tasaisesti. Lisää omat Polar-tietosi, niin havainnot perustuvat mittauksiisi.</p></div>
+      </article>
+    </section>
+
+    <section id="daily" class="panel">
+      <div class="section-heading"><div><p class="eyebrow">ARKILIIKUNTA</p><h2>Päivän aktiivisuus</h2></div></div>
+      <article class="card">
+        <div class="card-title"><div><h3>Aktiivisuus tunneittain</h3><p class="muted">Havainnollistava esimerkki</p></div></div>
+        <div id="hourChart" class="hour-chart"></div>
+      </article>
+      <div class="metric-grid">
+        <article class="metric-card"><span>Paikallaanolo</span><strong>7 h 40 min</strong><small>Esimerkkidata</small></article>
+        <article class="metric-card"><span>Aktiiviset jaksot</span><strong>12</strong><small>Vähintään 10 min</small></article>
+      </div>
+      <article class="card"><h3>Mitä arkiliikunnasta tutkitaan?</h3><ul class="feature-list"><li>Askeleet ja aktiivisuus päivän aikana</li><li>Paikallaanolojaksojen pituus</li><li>Aktiivisuuden jakautuminen kellonaikojen mukaan</li><li>Työpäivien ja vapaapäivien erot, kun päivätyypit lisätään</li></ul></article>
+    </section>
+
+    <section id="workouts" class="panel">
+      <div class="section-heading"><div><p class="eyebrow">LIIKUNTASUORITUKSET</p><h2>Harjoitushistoria</h2></div></div>
+      <div id="workoutList" class="workout-list"></div>
+      <article class="card"><h3>Harjoituksista analysoidaan</h3><ul class="feature-list"><li>Kesto, laji ja matka</li><li>Keskisyke ja maksimisyke</li><li>Sykealueilla vietetty aika, jos mittausdata sisältää sen</li><li>Harjoitusten viikko- ja kuukausivertailu</li></ul></article>
+    </section>
+
+    <section id="data" class="panel">
+      <div class="section-heading"><div><p class="eyebrow">TIETOJEN HALLINTA</p><h2>Omat tiedot</h2></div></div>
+      <article class="card storage-card"><div class="storage-icon">▣</div><div><strong>Tallennus tässä puhelimessa</strong><p class="muted">Tiedot tallennetaan tämän selaimen paikalliseen tietokantaan. Niitä ei lähetetä analysoitavaksi pilveen.</p><span id="dbStatus" class="chip green">Paikallinen tietokanta alustetaan…</span></div></article>
+      <article class="card">
+        <h3>Tuo omia tietoja</h3>
+        <p class="muted">Voit myöhemmin tuoda sovellukseen JSON-muotoisen varmuuskopion. Polar Flow -tuonti lisätään erikseen.</p>
+        <label class="file-btn">Valitse JSON-tiedosto<input id="importFile" type="file" accept=".json,application/json"></label>
+      </article>
+      <article class="card">
+        <h3>Varmuuskopio</h3>
+        <p class="muted">Lataa sovelluksen tietokanta JSON-tiedostona. Säilytä tiedosto turvallisessa paikassa.</p>
+        <button id="exportBtn" class="secondary-btn">Vie omat tiedot</button>
+      </article>
+      <article class="card danger-zone">
+        <h3>Tyhjennä esimerkkitiedot</h3>
+        <p class="muted">Tämä poistaa tämän sovelluksen paikalliset harjoitus- ja aktiivisuustiedot tältä selaimelta.</p>
+        <button id="clearBtn" class="text-btn">Tyhjennä paikalliset tiedot</button>
+      </article>
+      <p class="fineprint">Huomio: selaimen tietojen tyhjentäminen, sovelluksen poistaminen tai laitteen vaihtaminen voi poistaa paikalliset tiedot. Tee varmuuskopio säännöllisesti.</p>
+    </section>
+  </main>
+
+  <footer><span>Polar Activity Analytics</span><span>Ensimmäinen prototyyppi · Ei Polar-tuote</span></footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.5.7 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.5.8 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -123,9 +123,19 @@
           <button id="polarRepairSports" class="secondary-btn" disabled>Korjaa harjoitusten lajit</button>
           <button id="polarCancel" class="text-btn" hidden>Keskeytä</button>
         </div>
+        <details class="report-options">
+          <summary>Puuttuvien askelten syyn selvitys</summary>
+          <div class="report-option-fields">
+            <label for="polarDiagMonth">Tarkistettava kuukausi</label>
+            <input id="polarDiagMonth" type="month" value="2026-01">
+            <button id="polarDiagnose" class="secondary-btn" disabled>Selvitä puuttuvien askelten syy</button>
+            <p class="fineprint">Tarkistus ei tallenna mittaustietoja. Tuloksissa näkyvät vain tiedostojen rakenteet ja määrät.</p>
+          </div>
+        </details>
         <progress id="polarProgress" hidden max="1" value="0" aria-label="Polar-tuonnin eteneminen"></progress>
         <p id="polarProgressText" class="muted" role="status" aria-live="polite"></p>
         <div id="polarPreview" hidden></div>
+        <button id="polarCopyDiagnosis" class="secondary-btn" hidden>Kopioi tarkistustulos</button>
         <button id="polarSave" class="primary-btn" hidden disabled>Täydennä tiedot</button>
         <p class="fineprint">Pidä sovellus auki tuonnin ajan. Keskeytys ei poista aiempia tietoja.</p>
       </article>
@@ -155,7 +165,7 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.5.7 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.5.8 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="reports.js"></script>

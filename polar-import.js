@@ -364,6 +364,89 @@
     stats.coverage=Object.fromEntries(["steps","activeMinutes","totalCalories","activeCalories"].map(k=>[k,result.daily.filter(r=>r[k]!==undefined).length]));
     return result;
   }
-  const api={scan,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
+  // Read-only schema inspection. Record only path shapes and per-file counts.
+  // Never output field values, file names, identifiers, times or raw samples.
+  function inspectShape(value){
+    const paths=new Set(),top=new Set(),seen=new Set();
+    let visited=0,truncated=false;
+    const safeKey=k=>{
+      const n=keyName(k);
+      if(!/^[a-z][a-z0-9_-]{0,47}$/i.test(k))return "*";
+      if(/^(?:(?:(?:daily|total|active|actual|estimated|raw|measured|accumulated|cumulative|average|numberof|sumof|activity|device|walking|running|physical)?(?:steps?|askel(?:et|määrä)?)(?:count|number|total|average|data|samples?|values?|sum|perday|daily|accumulated|cumulative)?)|activity(?:infos?|infolist|samples?|data|summary|records?|totals?|metrics|zones|classes|date|type)?|daily(?:activity|data|summary|summaries|records|metrics|totals|date|steps)?|days?|date|localdate|calendardate|daydate|summary|summaries|data|samples?|device(?:s|data|activity)?|metrics|totals|records?|value|values|unit|count|total|hasdata|starttime|endtime|duration|distance|calories|activecalories)$/i.test(n))return k;
+      if(/step|askel/i.test(k))return "stepUnknown";
+      return "*";
+    };
+    const kind=v=>v===null?"null":Array.isArray(v)?"array":typeof v;
+    const visit=(v,path,depth,stepParent=false)=>{
+      if(++visited>20000||depth>12){truncated=true;return}
+      if(!v||typeof v!=="object"||seen.has(v))return;
+      seen.add(v);
+      if(Array.isArray(v)){
+        if(v.length>80)truncated=true;
+        for(const x of v.slice(0,80))visit(x,path+"[]",depth+1,stepParent);
+        return;
+      }
+      for(const [k,x] of Object.entries(v)){
+        const key=safeKey(k),p=path+"."+key,isStep=key!=="*"&&/(step|askel)/i.test(key);
+        if(depth===0&&key!=="*"&&top.size<40)top.add(key+":"+kind(x));
+        if((isStep||stepParent&&key!=="*")&&paths.size<80)paths.add(p+" : "+kind(x));
+        if(x&&typeof x==="object")visit(x,p,depth+1,isStep||stepParent);
+        if(visited>20000)break;
+      }
+    };
+    visit(value,"$",0);
+    return {paths:[...paths].sort(),top:[...top].sort(),truncated};
+  }
+  async function diagnose(files,{month,storedDays=[],alive=()=>true,progress=()=>{}}={}){
+    check(typeof month==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(month),"Valitse tarkistettava kuukausi.");
+    const stored=new Set(storedDays.filter(d=>typeof d==="string"&&d.startsWith(month+"-")));
+    const options=[],totals={archiveEntries:0,activityCandidates:0,otherMonth:0,undatedCandidates:0,read:0,errors:0,undatedRead:0,shapeTruncated:0};
+    for(const f of files){
+      check(alive(),"Tarkistus keskeytetty.");
+      const es=/\.zip$/i.test(f.name)?await entries(f):[{name:f.name,kind:classify(f.name),direct:true}];
+      totals.archiveEntries+=es.length;check(totals.archiveEntries<=MAX_ENTRIES,"Liian monta tiedostoa.");
+      for(const e of es){
+        if(e.kind!=="activity"&&!(e.kind==="other"&&/^(?:activity|daily[-_]?activity|steps?)[-_.0-9a-z]*\.json$/i.test(base(e.name))))continue;
+        totals.activityCandidates++;
+        const d=filenameDate(e.name);
+        if(d&&!d.startsWith(month+"-")){totals.otherMonth++;continue}
+        if(!d)totals.undatedCandidates++;
+        options.push({f,e,d});
+      }
+    }
+    const names=new Set(),readDates=new Set(),parsedDates=new Set(),errorDates=new Set(),shapeGroups={missing:new Map(),stored:new Map(),undated:new Map()},rootGroups={missing:new Map(),stored:new Map(),undated:new Map()};
+    function add(map,keys){for(const k of keys)if(map.has(k)||map.size<160)map.set(k,(map.get(k)||0)+1)}
+    let i=0;
+    for(const {f,e,d} of options){
+      check(alive(),"Tarkistus keskeytetty.");
+      if(d)names.add(d);
+      try{
+        let obj;
+        if(e.direct){check(f.size<=MAX_ENTRY,"Tiedosto liian suuri.");obj=JSON.parse((await f.text()).replace(/^\uFEFF/,""))}
+        else obj=await readEntry(f,e,alive);
+        check(alive(),"Tarkistus keskeytetty.");
+        totals.read++;
+        const parsed=activityRows(obj,e.name,{conflicts:0,rawActivityFiles:0,ambiguousCaloriesFiles:0,ambiguousDurationFiles:0});
+        const ds=[...new Set([...parsed.dates,...parsed.rows.map(r=>r.date)])].filter(x=>x.startsWith(month+"-"));
+        for(const day of ds)readDates.add(day);
+        for(const r of parsed.rows)if(r.date.startsWith(month+"-")&&r.steps!==undefined)parsedDates.add(r.date);
+        if(!ds.length&&!d)totals.undatedRead++;
+        const shape=inspectShape(obj);
+        if(shape.truncated)totals.shapeTruncated++;
+        const groups=ds.length?new Set(ds.map(day=>stored.has(day)?"stored":"missing")):new Set(["undated"]);
+        for(const g of groups){add(shapeGroups[g],shape.paths);add(rootGroups[g],shape.top)}
+      }catch(_){check(alive(),"Tarkistus keskeytetty.");totals.errors++;if(d)errorDates.add(d)}
+      if(++i%10===0||i===options.length){progress({processed:i,total:options.length});await new Promise(r=>setTimeout(r,0))}
+    }
+    check(alive(),"Tarkistus keskeytetty.");
+    const [y,m]=month.split("-").map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate();
+    const missing=Array.from({length:last},(_,i)=>month+"-"+String(i+1).padStart(2,"0")).filter(d=>!stored.has(d));
+    const rank=map=>[...map.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,18);
+    return {month,dayCount:last,stored:stored.size,totals,filenameDays:names.size,readDays:readDates.size,parsedDays:parsedDates.size,
+      missingRead:missing.filter(d=>readDates.has(d)).length,missingParsed:missing.filter(d=>parsedDates.has(d)).length,
+      missingError:missing.filter(d=>errorDates.has(d)&&!readDates.has(d)).length,missingUnknown:missing.filter(d=>!readDates.has(d)&&!errorDates.has(d)).length,
+      shapes:Object.fromEntries(Object.entries(shapeGroups).map(([k,v])=>[k,rank(v)])),roots:Object.fromEntries(Object.entries(rootGroups).map(([k,v])=>[k,rank(v)]))};
+  }
+  const api={scan,diagnose,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
   if(typeof module!=="undefined")module.exports=api;else root.PolarHistoryImport=api;
 })(typeof window!=="undefined"?window:globalThis);

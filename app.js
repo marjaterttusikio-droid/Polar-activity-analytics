@@ -71,7 +71,7 @@ function renderHomeDay(){
   $("dayToday").disabled=day===today;
   $("dayStatus").textContent=!hasRecord?"Ei tallennettuja tietoja tälle päivälle.":day===today?"Tämän päivän tiedot voivat vielä täydentyä.":"";
   $("stepsValue").textContent=display(steps);
-  $("stepsNote").textContent=steps===null?"Ei mittausta":"";
+  $("stepsNote").textContent=steps===null?"Ei mittausta":daily?.stepsMethod==="samples-validated"?"Laskettu mittaussarjasta":"";
   $("workoutValue").textContent=hasRecord?String(ws.length):"—";
   const ds=ws.map(w=>valid(w.durationMin)).filter(v=>v!==null);
   $("dayWorkoutNote").textContent=ws.length?ds.length?"Kesto: "+duration(ds.reduce((a,b)=>a+b,0))+(ds.length<ws.length?" (vajaa)":""):"Kesto ei tiedossa":hasRecord?"Ei kirjattuja harjoituksia":"Ei tietoa";
@@ -508,6 +508,7 @@ function safeImported(data){
     if(isDemo(d,"daily"))continue;
     const out={date:d.date,source:"import"};
     for(const k of ["steps","activeMinutes","totalCalories","activeCalories","calories"])if(valid(d[k])!==null)out[k]=d[k];
+    if(out.steps!==undefined&&d.stepsMethod==="samples-validated")out.stepsMethod=d.stepsMethod;
     daily.push(out);
   }
   for(const w of data.workouts){
@@ -588,7 +589,7 @@ function clearPolarImport(){
   $("polarScan").disabled=true;$("polarCheckActivity").disabled=true;$("polarDiagnose").disabled=true;$("polarRepairSports").disabled=true;$("polarCancel").hidden=true;
 }
 function polarMergeBase(data){return {...data,daily:data.daily.filter(x=>!isDemo(x,"daily")),workouts:data.workouts.filter(x=>!isDemo(x,"workouts"))}}
-function activityAudit(result,current){
+function activityAudit(result,current,merged,month){
   const stored=new Set(current.daily.filter(r=>valid(r.steps)!==null&&!isDemo(r,"daily")).map(r=>r.date));
   const parsed=new Set(result.daily.filter(r=>valid(r.steps)!==null).map(r=>r.date));
   const dated=new Map(result.activityDates.map(r=>[r.date,r]));
@@ -600,7 +601,12 @@ function activityAudit(result,current){
   // Only count date gaps between earliest and latest identifiable data.
   const all=[...new Set([...stored,...parsed,...dated.keys()])].filter(d=>R.validDate(d)&&d>="1980-01-01"&&d<=R.localToday()).sort();
   if(all.length){for(const d of R.days(all[0],all.at(-1)))if(!stored.has(d)&&!parsed.has(d)&&!dated.has(d))add(d,"unknown")}
-  const lines=["ASKELEIDEN TARKISTUS","Aktiviteettitiedostoja: "+result.stats.activity,"Askelpäiviä paketissa: "+parsed.size,"Täydennettäviä puuttuvia askelpäiviä: "+[...parsed].filter(d=>!stored.has(d)).length];
+  const n=result.stats,lines=["ASKELEIDEN TARKISTUS","Aktiviteettitiedostoja: "+n.activity,"Askelpäiviä paketissa: "+parsed.size,"Täydennettäviä puuttuvia askelpäiviä: "+[...parsed].filter(d=>!stored.has(d)).length,
+    "", "MITTAUSSARJOJEN TARKISTUS","Vertailupäiviä, joilla valmis askelmäärä: "+(n.sampleReferences||0),"Näistä summa vastasi: "+(n.sampleSumMatches||0),"Näistä kertyvä laskuri vastasi: "+(n.sampleCumulativeMatches||0),"Tarkistetulla laskentatavalla täydennettäviä päiviä: "+result.daily.filter(r=>r.stepsMethod==="samples-validated"&&!stored.has(r.date)).length,"Mittaussarjoja ilman riittävää vahvistusta: "+(n.sampleUnresolved||0)];
+  if(/^\d{4}-(0[1-9]|1[0-2])$/.test(month||"")){
+    const r=R.range("month",month,R.localToday()),a=R.summarize(current.daily.filter(d=>!isDemo(d,"daily")),[],r.start,r.end).metrics.steps,b=R.summarize(merged.data.daily.filter(d=>!isDemo(d,"daily")),[],r.start,r.end).metrics.steps;
+    lines.push("",periodLabel(month)+" – ennen: "+display(a.total,"askelta")+" ("+a.n+"/"+a.expected+" pv)","Täydennyksen jälkeen: "+display(b.total,"askelta")+" ("+b.n+"/"+b.expected+" pv)","Vertaa tätä Polar Flow'n kuukausisummaan ennen tallennusta.");
+  }
   for(const [y,v] of [...years].sort((a,b)=>a[0].localeCompare(b[0]))){
     lines.push("",y+" — tallessa "+v.stored+" pv · paketissa "+v.parsed+" pv · uusia "+v.new+" pv");
     if(v.noSteps)lines.push("Tiedostopäiviä ilman tunnistettua askelmäärää: "+v.noSteps);
@@ -625,6 +631,7 @@ function polarSummary(result,stats){
     "Askelmittauksia täydennetään: "+stats.filled.steps,
     "Uusia harjoituksia: "+stats.newWorkouts,
     "Täydennettäviä lajeja: "+stats.sportUpdated,
+    ...((n.sampleDerived||0)?["Mittaussarjasta lasketut askelpäivät: "+n.sampleDerived]:[]),
     ...(n.missingDuration?["Harjoituksia ilman kestoa: "+n.missingDuration]:[]),
     ...(n.unsupported?["Tunnistamattomia tiedostoja: "+n.unsupported]:[]),
     ...((n.conflicts+stats.conflicts)?["Ristiriitaisia arvoja (aiempi säilyy): "+(n.conflicts+stats.conflicts)]:[]),
@@ -644,7 +651,7 @@ $("polarFiles").addEventListener("change",()=>{
 });
 $("polarCancel").addEventListener("click",()=>{if(polarTask)polarTask.cancelled=true;$("polarProgressText").textContent="Keskeytetään…"});
 function diagnosisText(r){
-  const t=r.totals,lines=["RAKENNETARKISTUS "+r.month+" (2.5.8)","Tallennettuja askelpäiviä: "+r.stored+" / "+r.dayCount,"ZIP-tiedostoja: "+t.archiveEntries,"Aktiviteettiehdokkaita: "+t.activityCandidates,"Luettuja kohdetiedostoja: "+t.read,"Lukuvirheitä: "+t.errors,"Päivämäärä tiedostonimessä: "+r.filenameDays+" päivältä","Luettu tietue: "+r.readDays+" päivältä","Tunnistetut askelmäärät: "+r.parsedDays+" päivältä","","PUUTTUVAT PÄIVÄT","Luettu tiedosto: "+r.missingRead,"Askelmäärä tunnistettu: "+r.missingParsed,"Vain lukuvirhe: "+r.missingError,"Ei tunnistettua tiedostopäivää: "+r.missingUnknown,"Päiväämättömiä ehdokkaita: "+t.undatedCandidates,"Luettuja ehdokkaita ilman kohdekuukauden päivää: "+t.undatedRead];
+  const t=r.totals,lines=["RAKENNETARKISTUS "+r.month+" (2.5.9)","Tallennettuja askelpäiviä: "+r.stored+" / "+r.dayCount,"ZIP-tiedostoja: "+t.archiveEntries,"Aktiviteettiehdokkaita: "+t.activityCandidates,"Luettuja kohdetiedostoja: "+t.read,"Lukuvirheitä: "+t.errors,"Päivämäärä tiedostonimessä: "+r.filenameDays+" päivältä","Luettu tietue: "+r.readDays+" päivältä","Tunnistetut askelmäärät: "+r.parsedDays+" päivältä","","PUUTTUVAT PÄIVÄT","Luettu tiedosto: "+r.missingRead,"Askelmäärä tunnistettu: "+r.missingParsed,"Vain lukuvirhe: "+r.missingError,"Ei tunnistettua tiedostopäivää: "+r.missingUnknown,"Päiväämättömiä ehdokkaita: "+t.undatedCandidates,"Luettuja ehdokkaita ilman kohdekuukauden päivää: "+t.undatedRead];
   for(const [key,title] of [["missing","PUUTTUVAT PÄIVÄT"],["stored","TALLENNETUT PÄIVÄT"],["undated","PÄIVÄÄMÄTTÖMÄT TIEDOSTOT"]]){
     lines.push("",title+" – rakenne","Ylätason kentät: "+(r.roots[key].map(([p,n])=>p+" ("+n+")").join(", ")||"Ei tunnistettuja kenttiä"),"Askelkentät:");
     for(const [p,n] of r.shapes[key])lines.push(p+" ("+n+" tiedostoa)");
@@ -684,7 +691,7 @@ async function scanPolar(repairSportsOnly=false,activityOnly=false,diagnostic=fa
     if(!alive())return;
     const merged=P.previewMerge(repairSportsOnly||activityOnly?current.data:polarMergeBase(current.data),result);
     polarPreview={result,record:current.record};
-    $("polarPreview").textContent=activityOnly?activityAudit(result,current.data):polarSummary(result,merged.stats);
+    $("polarPreview").textContent=activityOnly?activityAudit(result,current.data,merged,month):polarSummary(result,merged.stats);
     $("polarPreview").hidden=false;
     const hasData=activityOnly?merged.stats.filled.steps>0:repairSportsOnly?merged.stats.sportUpdated>0:!!(result.daily.length||result.workouts.length);
     $("polarSave").hidden=!hasData;$("polarSave").disabled=!hasData;

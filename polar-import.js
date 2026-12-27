@@ -292,9 +292,65 @@
     for(const d of conflicting){const r=rows.get(d);delete r.steps;if(Object.keys(r).length===2)rows.delete(d)}
     return {rows:[...rows.values()],dates:[...new Set([filenameDate(name),...nodes.flatMap(node=>scopes(node,null).map(namedDate))].filter(Boolean))]};
   }
+  // Measure only the explicitly identified daily samples.steps[].value series.
+  // Never assume whether values are increments or cumulative counts.
+  function stepSeries(o,name){
+    if(!object(o)||o.hasData===false||!object(o.samples)||!Array.isArray(o.samples.steps)||!o.samples.steps.length)return null;
+    const day=namedDate(o),fd=filenameDate(name);
+    if(!day||(fd&&fd!==day))return null;
+    const series=o.samples.steps;if(series.length>100000)return null;
+    let sum=0,last=null,monotonic=true;
+    const signatures=new Set(),times=new Set();
+    for(const entry of series){
+      if(!object(entry)||typeof entry.value!=="number"||!Number.isInteger(entry.value)||entry.value<0||entry.value>250000)return null;
+      const v=entry.value;sum+=v;if(!Number.isSafeInteger(sum))return null;
+      if(last!==null&&v<last)monotonic=false;last=v;
+      // Do not infer a total from duplicate samples with explicit equal timestamps.
+      const time=first(entry.timestamp,entry.time,entry.startTime,entry.dateTime);
+      if(typeof time==="string"||typeof time==="number"){
+        const k=typeof time+":"+time;if(times.has(k))return null;times.add(k);
+      }
+      signatures.add(Object.keys(entry).sort().map(k=>k+":"+(entry[k]===null?"null":Array.isArray(entry[k])?"array":typeof entry[k])).join(","));
+      if(signatures.size>12)return null;
+    }
+    const reference=object(o.summary)?typedSteps(o.summary.stepCount):null;
+    return {date:day,shape:[...signatures].sort().join("|"),sum:sum<=250000?sum:null,cumulative:monotonic?last:null,reference};
+  }
+  function calibratedSamples(candidates,daily,stats){
+    const groups=new Map(),months=new Map();
+    const methods=["sum","cumulative"];
+    function add(map,key,r){if(!map.has(key))map.set(key,[]);map.get(key).push(r)}
+    for(const r of candidates.values()){
+      if(!r||r.reference===null)continue;
+      // Only trust explicit, non-conflicting summaries already parsed by the regular importer.
+      const explicit=daily.get(r.date)?.steps;
+      if(explicit!==r.reference)continue;
+      add(groups,r.shape,r);add(months,r.shape+"|"+r.date.slice(0,7),r);
+    }
+    const matched=(refs)=>refs&&refs.filter(r=>r.reference>0).length>=3?methods.filter(k=>refs.every(r=>r[k]!==null&&r[k]===r.reference)):[];
+    const globalMatches=new Map([...groups].map(([key,refs])=>[key,matched(refs)]));
+    const monthMatches=new Map([...months].map(([key,refs])=>[key,matched(refs)]));
+    stats.sampleReferences=[...groups.values()].flat().length;
+    stats.sampleSumMatches=[...groups.values()].flat().filter(r=>r.sum===r.reference).length;
+    stats.sampleCumulativeMatches=[...groups.values()].flat().filter(r=>r.cumulative===r.reference).length;
+    stats.sampleDerived=0;stats.sampleUnresolved=0;
+    for(const r of candidates.values()){
+      if(!r||daily.get(r.date)?.steps!==undefined)continue;
+      // Within a month, contradicting reference days block use of a global rule.
+      const key=r.shape+"|"+r.date.slice(0,7),refs=months.get(key)||[];
+      let allowed=monthMatches.get(key)||[];
+      if(!allowed.length&&refs.filter(x=>x.reference>0).length<3){
+        allowed=(globalMatches.get(r.shape)||[]).filter(k=>refs.every(x=>x[k]!==null&&x[k]===x.reference));
+      }
+      const values=allowed.map(k=>r[k]);
+      if(!values.length||values.some(v=>v===null||v!==values[0])){stats.sampleUnresolved++;continue}
+      const row={date:r.date,steps:values[0],source:"import",stepsMethod:"samples-validated"};
+      daily.set(r.date,mergeDaily(daily.get(r.date),row,stats));stats.sampleDerived++;
+    }
+  }
   function mergeDaily(old,row,stats){
     if(!old)return row;const out={...old};
-    for(const k of ["steps","activeMinutes","totalCalories","activeCalories"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null)out[k]=row[k];else if(old[k]!==row[k])stats.conflicts++}
+    for(const k of ["steps","activeMinutes","totalCalories","activeCalories"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null){out[k]=row[k];if(k==="steps"&&row.stepsMethod==="samples-validated")out.stepsMethod=row.stepsMethod;}else if(old[k]!==row[k])stats.conflicts++}
     if(out.totalCalories!==undefined&&out.activeCalories!==undefined&&out.activeCalories>out.totalCalories){
       if(old.totalCalories===undefined||old.totalCalories===null){delete out.totalCalories;stats.conflicts++;}
       if(old.activeCalories===undefined||old.activeCalories===null){delete out.activeCalories;stats.conflicts++;}
@@ -318,7 +374,7 @@
     return {data:{daily:[...daily.values()],workouts:[...workouts.values()],settings},stats};
   }
   async function scan(files,{progress=()=>{},alive=()=>true,repairSportsOnly=false,activityOnly=false}={}){
-    const daily=new Map(),workouts=new Map(),activityDates=new Map(),stats={total:0,processed:0,training:0,activity:0,target:0,fitness:0,other:0,unsupported:0,errors:0,duplicates:0,conflicts:0,missingDuration:0,recognizedSports:0,rawActivityFiles:0,ambiguousCaloriesFiles:0,ambiguousDurationFiles:0};
+    const daily=new Map(),workouts=new Map(),activityDates=new Map(),sampleCandidates=new Map(),stats={total:0,processed:0,training:0,activity:0,target:0,fitness:0,other:0,unsupported:0,errors:0,duplicates:0,conflicts:0,missingDuration:0,recognizedSports:0,rawActivityFiles:0,ambiguousCaloriesFiles:0,ambiguousDurationFiles:0};
     function mark(day,status){
       if(!day)return;
       const old=activityDates.get(day)||{date:day,files:0,read:0,noSteps:0,errors:0};
@@ -348,6 +404,12 @@
             else{workouts.set(row.id,row);if(row.durationMin===undefined)stats.missingDuration++;if(!unknownSport(row.sport))stats.recognizedSports++}
           }else{
             const parsed=activityRows(data,e.name,stats);
+            const candidate=stepSeries(data,e.name);
+            if(candidate){
+              const prev=sampleCandidates.get(candidate.date);
+              if(!sampleCandidates.has(candidate.date))sampleCandidates.set(candidate.date,candidate);
+              else if(!prev||prev.shape!==candidate.shape||prev.sum!==candidate.sum||prev.cumulative!==candidate.cumulative||prev.reference!==candidate.reference)sampleCandidates.set(candidate.date,null);
+            }
             const dates=new Set([...parsed.dates,...parsed.rows.map(r=>r.date)]),stepDates=new Set(parsed.rows.filter(r=>r.steps!==undefined).map(r=>r.date));
             for(const day of dates){if(day!==fileDay)mark(day,"file");mark(day,"read");if(!stepDates.has(day))mark(day,"noSteps")}
             if(!parsed.rows.length)stats.unsupported++;
@@ -360,7 +422,8 @@
       if(stats.processed%20===0||stats.processed===stats.total){progress({...stats});await yieldUI()}
     }
     check(alive(),"Tuonti keskeytetty.");
-    const result={daily:activityOnly?[...daily.values()].filter(r=>r.steps!==undefined).map(r=>({date:r.date,steps:r.steps,source:"import"})):[...daily.values()],workouts:[...workouts.values()],stats,repairSportsOnly,activityOnly,activityDates:[...activityDates.values()].sort((a,b)=>a.date.localeCompare(b.date))};
+    if(!repairSportsOnly)calibratedSamples(sampleCandidates,daily,stats);
+    const result={daily:activityOnly?[...daily.values()].filter(r=>r.steps!==undefined).map(r=>({date:r.date,steps:r.steps,source:"import",...(r.stepsMethod==="samples-validated"?{stepsMethod:r.stepsMethod}:{})})):[...daily.values()],workouts:[...workouts.values()],stats,repairSportsOnly,activityOnly,activityDates:[...activityDates.values()].sort((a,b)=>a.date.localeCompare(b.date))};
     stats.coverage=Object.fromEntries(["steps","activeMinutes","totalCalories","activeCalories"].map(k=>[k,result.daily.filter(r=>r[k]!==undefined).length]));
     return result;
   }
@@ -447,6 +510,6 @@
       missingError:missing.filter(d=>errorDates.has(d)&&!readDates.has(d)).length,missingUnknown:missing.filter(d=>!readDates.has(d)&&!errorDates.has(d)).length,
       shapes:Object.fromEntries(Object.entries(shapeGroups).map(([k,v])=>[k,rank(v)])),roots:Object.fromEntries(Object.entries(rootGroups).map(([k,v])=>[k,rank(v)]))};
   }
-  const api={scan,diagnose,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
+  const api={scan,diagnose,stepSeries,calibratedSamples,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
   if(typeof module!=="undefined")module.exports=api;else root.PolarHistoryImport=api;
 })(typeof window!=="undefined"?window:globalThis);

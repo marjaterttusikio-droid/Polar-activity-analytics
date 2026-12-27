@@ -15,6 +15,15 @@
     {key:'durationMin',label:'Harjoitusten kesto',unit:'min',avg:false,chart:'bar'}
   ];
   const fields=allFields.filter(f=>["steps","count","durationMin"].includes(f.key));
+  const v4Fields=[
+    {key:'v4ActiveMin',label:'Aktiivinen aika (MET-arvio)',unit:'min',avg:true,chart:'line',v4:true},
+    {key:'v4LightMin',label:'Kevyt aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true},
+    {key:'v4ModerateMin',label:'Kohtalainen aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true},
+    {key:'v4VigorousMin',label:'Rasittava aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true},
+    {key:'v4MeanMet',label:'Keskimääräinen MET',unit:'MET',avg:true,averageOnly:true,chart:'line',v4:true},
+    {key:'v4TotalKcal',label:'Kokonaiskalorit (arvio, mitattu aika)',unit:'kcal',avg:true,chart:'line',v4:true},
+    {key:'v4ActiveKcal',label:'Aktiiviset kalorit (arvio, mitattu aika)',unit:'kcal',avg:true,chart:'line',v4:true}
+  ];
   function range(period,key,today=localToday()){
     const [y,m=1]=key.split('-').map(Number);
     const start=date(y,period==='year'?0:m-1,1);
@@ -102,6 +111,13 @@
       const values=dates.map(k=>number(d.get(k)?.[f.key])).filter(x=>x!==null);
       const total=values.length?values.reduce((a,b)=>a+b,0):null;
       metrics[f.key]={total,avg:total===null?null:total/values.length,n:values.length,expected:dates.length};
+    }
+    for(const f of v4Fields){
+      const rows=dates.map(k=>d.get(k)).filter(r=>number(r?.[f.key])!==null&&number(r?.v4Minutes)>0);
+      const measured=rows.reduce((n,r)=>n+r.v4Minutes,0),fullDays=rows.filter(r=>r.v4Minutes>=1440).length;
+      const total=rows.length?rows.reduce((n,r)=>n+r[f.key],0):null;
+      const avg=f.averageOnly?(measured?rows.reduce((n,r)=>n+r.v4MetSum,0)/measured:null):total===null?null:total/rows.length;
+      metrics[f.key]={total:f.averageOnly?avg:total,avg,n:rows.length,expected:dates.length,measured,fullDays};
     }
     const step=metrics.steps,overrides=new Map();
     for(const c of corrections){
@@ -191,6 +207,6 @@
     return {first,last:today,months:[...groups.values()].reverse()};
   }
   function change(current,previous){return current===null||previous===null?null:{absolute:current-previous,percent:previous===0?null:(current-previous)/previous*100}}
-  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
+  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,v4Fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
   if(typeof module!=='undefined')module.exports=api;else root.PolarReports=api;
 })(typeof window!=='undefined'?window:globalThis);

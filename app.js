@@ -23,8 +23,8 @@ const sample = {
 function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
 function dateLabel(date){return new Date(date+"T12:00:00").toLocaleDateString("fi-FI",{day:"numeric",month:"numeric"})}
 
-const R=window.PolarReports;
-let localDaily=[],localWorkouts=[],localCorrections=[],localHrLimits=null,reportPeriod="month",reportSelection={};
+const R=window.PolarReports,V4=window.PolarV4;
+let localDaily=[],localWorkouts=[],localCorrections=[],localHrLimits=null,localV4Weight=null,reportPeriod="month",reportSelection={};
 let historyPeriod="year";
 let homeDay=null,dayGesture=null;
 const $=id=>document.getElementById(id);
@@ -38,7 +38,9 @@ function render(){
   if(!session?.data)return;
   const daily=session.data.daily.filter(x=>R.validDate(x.date)).sort((a,b)=>a.date.localeCompare(b.date));
   const workouts=session.data.workouts.filter(x=>R.validDate(x.date)).sort((a,b)=>b.date.localeCompare(a.date));
-  localDaily=daily.filter(x=>!isDemo(x,"daily"));
+  localV4Weight=V4.refWeight(session.data.settings);
+  localDaily=daily.filter(x=>!isDemo(x,"daily")).map(x=>V4.derive(x,localV4Weight));
+  $("v4Weight").value=localV4Weight??"";$("v4WeightClear").hidden=localV4Weight===null;
   localWorkouts=workouts.filter(x=>!isDemo(x,"workouts"));
   localCorrections=R.monthlyCorrections(session.data.settings);
   localHrLimits=R.hrLimits(session.data.settings);renderHrSettings();
@@ -74,6 +76,7 @@ function renderHomeDay(){
   $("dayStatus").textContent=!hasRecord?"Ei tallennettuja tietoja tälle päivälle.":day===today?"Tämän päivän tiedot voivat vielä täydentyä.":"";
   $("stepsValue").textContent=display(steps);
   $("stepsNote").textContent=steps===null?"Ei mittausta":daily?.stepsMethod==="samples-estimated"?"Arvio mittaussarjasta":daily?.stepsMethod==="samples-month-checked"?"Laskettu mittaussarjasta; kuukausisumma tarkistettu":daily?.stepsMethod==="samples-validated"?"Laskettu mittaussarjasta":"";
+  if(daily?.v4?.stepMinutes>0)$("stepsNote").textContent+=($("stepsNote").textContent?" · ":"")+"V4-sarja: "+display(daily.v4.steps)+" askelta, "+duration(daily.v4.stepMinutes)+" mitattu";
   $("workoutValue").textContent=hasRecord?String(ws.length):"—";
   const ds=ws.map(w=>valid(w.durationMin)).filter(v=>v!==null);
   $("dayWorkoutNote").textContent=ws.length?ds.length?"Kesto: "+duration(ds.reduce((a,b)=>a+b,0))+(ds.length<ws.length?" (vajaa)":""):"Kesto ei tiedossa":hasRecord?"Ei kirjattuja harjoituksia":"Ei tietoa";
@@ -84,6 +87,7 @@ function renderHomeDay(){
   renderWeekly(week);
   const wsum=R.summarize(localDaily,localWorkouts,start,day);
   const wm=wsum.metrics;
+  renderV4Home(day,start);
   $("weekSummaryHeading").textContent=day===today?"Viimeiset 7 päivää":"7 päivän yhteenveto";
   $("weekSummaryRange").textContent=niceDate(start)+" – "+niceDate(day);
   $("weekStepsValue").textContent=display(wm.steps.total);
@@ -93,6 +97,20 @@ function renderHomeDay(){
 
   const known=week.map(r=>r.steps).filter(n=>n!==null);
   $("insightText").textContent=known.length?"Askelkeskiarvo "+display(known.reduce((a,b)=>a+b,0)/known.length)+" askelta tallennetuilta päiviltä ("+known.length+"/7)."+(week.some(r=>r.estimated)?" Sisältää arvioita.":""):"Ei askelmittauksia valitun päivän seitsemän päivän jaksolla.";
+}
+function v4Note(m){
+  if(!m||m.n===0)return "Ei mittausta";
+  return m.n+"/"+m.expected+" pv · mitattu "+duration(m.measured)+(m.fullDays<m.expected?" · vajaa":"");
+}
+function renderV4Home(day,start){
+  for(const [id,title,a,b] of [["v4Day","Päivän aktiivisuus",day,day],["v4Week","7 päivän aktiivisuus",start,day]]){
+    const target=$(id),m=R.summarize(localDaily,[],a,b).metrics;
+    const available=R.v4Fields.filter(f=>m[f.key].n>0);
+    target.hidden=!available.length;target.innerHTML="";
+    if(!available.length)continue;
+    const fields=available.map(f=>'<div class="metric-card"><span>'+escapeHtml(f.label)+'</span><strong>'+metricValue(f,f.averageOnly?m[f.key].avg:m[f.key].total,false)+'</strong></div>').join("");
+    target.innerHTML='<h3>'+title+'</h3><div class="metric-grid">'+fields+'</div><p class="fineprint">'+escapeHtml(v4Note(m.v4ActiveMin))+' · MET-laskelma, ei Polarin valmis yhteenveto.</p>';
+  }
 }
 function chooseHomeDay(day){
   if(!deadlineCheck())return;
@@ -303,17 +321,18 @@ function renderReport(){
   const periodHead=p=>'<div class="period-column-head '+(p.role==="Valittu"?"selected":"comparison")+'"><strong>'+escapeHtml(periodLabel(p.key))+'</strong><small>'+p.role+' · '+niceDate(p.range.start)+' – '+niceDate(p.range.end)+'</small><small>Päivätietoja '+p.data.recorded+'/'+p.data.dates.length+' pv</small></div>';
   let html='<article class="card compact-report"><h3>Ajanjaksojen vertailu</h3><div class="period-pair period-heads">'+periodHead(older)+periodHead(newer)+'</div>';
   // Calendar order remains unchanged even when the selection is reversed.
-  for(const f of R.fields){
+  for(const f of [...R.fields,...R.v4Fields.filter(f=>older.data.metrics[f.key].n||newer.data.metrics[f.key].n)]){
     const old=older.data.metrics[f.key],recent=newer.data.metrics[f.key];
-    for(const avg of f.avg?[false,true]:[false]){
+    for(const avg of f.averageOnly?[true]:f.avg?[false,true]:[false]){
       const oldValue=avg?old.avg:old.total,newValue=avg?recent.avg:recent.total;
-      const title=f.key==="steps"?(avg?"Askeleet / päivä":"Askeleet yhteensä"):f.label;
-      const comparable=avg||f.key==="count"||((old.coverageN??old.n)===old.expected&&(recent.coverageN??recent.n)===recent.expected);
-      const note=m=>f.avg?(m.coverageN??m.n)+'/'+m.expected+' päivää'+(m.correctedMonths?' · Flow-summa '+m.correctedMonths+' kk':'')+(m.estimated?' · '+m.estimated+' arviota':''):f.key==="durationMin"?m.n+'/'+m.expected+' kestot tiedossa':"Kirjatut suoritukset";
+      const title=f.key==="steps"?(avg?"Askeleet / päivä":"Askeleet yhteensä"):f.label+(f.avg&&avg&&!f.averageOnly?" / päivä":"");
+      const comparable=f.v4?(old.n>0&&recent.n>0&&(avg||(old.fullDays===old.expected&&recent.fullDays===recent.expected))):avg||f.key==="count"||((old.coverageN??old.n)===old.expected&&(recent.coverageN??recent.n)===recent.expected);
+      const note=m=>f.v4?v4Note(m):f.avg?(m.coverageN??m.n)+'/'+m.expected+' päivää'+(m.correctedMonths?' · Flow-summa '+m.correctedMonths+' kk':'')+(m.estimated?' · '+m.estimated+' arviota':''):f.key==="durationMin"?m.n+'/'+m.expected+' kestot tiedossa':"Kirjatut suoritukset";
       const change=reportChange(f,newValue,oldValue,avg,comparable);
       html+='<div class="comparison-metric"><h4>'+title+'</h4><div class="period-pair"><div class="period-value earlier-value"><strong>'+metricValue(f,oldValue,avg)+'</strong><small>'+note(old)+'</small></div><div class="period-value later-value"><strong>'+metricValue(f,newValue,avg)+'</strong><small>'+note(recent)+'</small>'+(!same?change:'')+'</div></div></div>';
     }
   }
+  if(R.v4Fields.some(f=>older.data.metrics[f.key].n||newer.data.metrics[f.key].n))html+='<p class="fineprint">MET-mittarit perustuvat mitattuihin minuutteihin. Aktiivinen aika: MET &gt; 1,5; kevyt &gt; 1,5–&lt; 3, kohtalainen 3–&lt; 6, rasittava ≥ 6. Kaloriarviot eivät kata puuttuvia tunteja. Päiväkeskiarvojen vertailu voi vääristyä eri kattavuuden vuoksi.</p>';
   html+='<p class="fineprint">Muutos: uudempi − vanhempi. Vajaita summia ei verrata. Keskiarvo saatavilla olevista päivistä; Flow-summalle käytetään kuukauden kaikkia päiviä. — = ei tietoa. Harjoitukset ovat kirjattuja suorituksia; kattavuus tuntematon.</p></article>';
   html+='<article class="card compact-report"><h3>Harjoitukset lajeittain</h3>';
   const names=[...new Set([...older.data.sports,...newer.data.sports].map(x=>x.name))].sort((x,y)=>x.localeCompare(y,"fi"));
@@ -346,11 +365,12 @@ function historyValue(f,m,avg){
 function historyUnit(f,avg){return f.unit==="min"&&!avg?"h":f.unit}
 function historyIncomplete(f,p){
   const m=p.metrics[f.key];
-  return p.ongoing||(f.avg?(m.coverageN??m.n)<m.expected||!!m.estimated:f.key==="durationMin"&&m.n<m.expected);
+  return p.ongoing||(f.v4?m.fullDays<m.expected:f.avg?(m.coverageN??m.n)<m.expected||!!m.estimated:f.key==="durationMin"&&m.n<m.expected);
 }
 function historyMetricNote(f,p){
   const m=p.metrics[f.key];
   if(!p.hasRows)return "Ei tallennettuja tietoja";
+  if(f.v4)return v4Note(m)+(p.ongoing?" · Keskeneräinen":"");
   if(f.avg)return (m.coverageN??m.n)+"/"+m.expected+" päivää"+(m.correctedMonths?" · Flow-summa "+m.correctedMonths+" kk":"")+(m.estimated?" · "+m.estimated+" arviota":"")+(p.ongoing?" · Keskeneräinen":"");
   if(f.key==="count")return "Kirjatut suoritukset · kattavuus tuntematon"+(p.ongoing?" · Keskeneräinen":"");
   return m.n+"/"+m.expected+" harjoituksesta kesto tiedossa"+(p.ongoing?" · Keskeneräinen":"");
@@ -387,7 +407,7 @@ function historyChart(f,periods,avg,wide){
     const show=i===0||i===periods.length-1||(i%step===0&&i<periods.length-step/2);
     return show?'<text x="'+x(i)+'" y="'+(H-15)+'" text-anchor="'+(i===0?"start":i===periods.length-1?"end":"middle")+'">'+historyLabel(p.key)+'</text>':"";
   }).join("");
-  const legend='<div class="comparison-legend"><span><i class="compare-dot" style="background:'+primary+'"></i>Tallennettu arvo</span><span><i class="compare-dot history-partial-dot"></i>Vajaa, arvio tai kesken</span></div>';
+  const legend='<div class="comparison-legend"><span><i class="compare-dot" style="background:'+primary+'"></i>'+(f.v4?"Laskettu mittauksista":"Tallennettu arvo")+'</span><span><i class="compare-dot history-partial-dot"></i>Vajaa, arvio tai kesken</span></div>';
   const table='<details><summary>Näytä kuvaajan kaikki arvot</summary><div class="report-table"><table><thead><tr><th>Ajanjakso</th><th>Arvo ('+unit+')</th><th>Tietojen kattavuus</th></tr></thead><tbody>'+periods.map((p,i)=>'<tr><th>'+escapeHtml(periodLabel(p.key))+(p.ongoing?'<small>Keskeneräinen</small>':'')+'</th><td>'+display(values[i])+'</td><td>'+escapeHtml(historyMetricNote(f,p))+'</td></tr>').join("")+'</tbody></table></div></details>';
   return legend+'<div class="history-chart-scroll"><svg class="report-chart history-chart" '+(wide?'style="width:'+W+'px;max-width:none"':'')+' viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escapeHtml(f.label+' '+unit+' – kaikki '+(monthly?"kuukaudet":"vuodet"))+'">'+grid+shapes+labels+'</svg></div>'+table;
 }
@@ -397,12 +417,12 @@ function renderHistory(){
   const h=R.historySeries(historyPeriod,localDaily,localWorkouts,R.localToday(),localCorrections),monthly=historyPeriod==="month";
   if(!h.periods.length){$("historyContent").innerHTML='<article class="card"><h3>Ei vielä omia tietoja</h3><p class="muted">Tuo Polar-tiedot Omat tiedot -välilehdeltä.</p></article>';return}
   const periods=[...h.periods].reverse();
-  const fields=["count","durationMin","steps"].map(key=>R.fields.find(f=>f.key===key));
+  const fields=["count","durationMin","steps"].map(key=>R.fields.find(f=>f.key===key)).concat(R.v4Fields.filter(f=>periods.some(p=>p.metrics[f.key].n>0)));
   let html='<p class="muted history-chart-intro">Vajaat tiedot, arviot ja keskeneräiset jaksot on merkitty oranssilla. Aukko tarkoittaa puuttuvaa tietoa.</p>';
   for(const f of fields){
-    const showAvg=avg&&f.avg;
-    const label=f.label+(showAvg?" / päivä":"")+(monthly?" – kuukausittain":" – vuosittain");
-    const help=showAvg?"Keskiarvo saatavilla olevista päivistä":f.key==="count"?"Kirjatut harjoitukset":f.key==="durationMin"?"Tallennettujen kestojen summa":"Tallennettujen arvojen summa";
+    const showAvg=f.averageOnly||avg&&f.avg;
+    const label=f.label+(showAvg&&!f.averageOnly?" / päivä":"")+(monthly?" – kuukausittain":" – vuosittain");
+    const help=f.averageOnly?"Mitattujen minuuttien painotettu keskiarvo":f.v4?(showAvg?"Päiväkeskiarvo mitatulta ajalta":"Arvio mitatulta ajalta"):showAvg?"Keskiarvo saatavilla olevista päivistä":f.key==="count"?"Kirjatut harjoitukset":f.key==="durationMin"?"Tallennettujen kestojen summa":"Tallennettujen arvojen summa";
     html+='<article class="card"><h3>'+escapeHtml(label)+'</h3><p class="muted">'+help+' · '+historyUnit(f,showAvg)+' · Aukko = ei tietoa</p>'+historyChart(f,periods,showAvg,wide)+'</article>';
   }
   $("historyContent").innerHTML=html;
@@ -449,13 +469,13 @@ function clearImport(){
   $("importPasswordRow").hidden=true;$("importBtn").disabled=true;
 }
 function clearRenderedData(){
-  localDaily=[];localWorkouts=[];localCorrections=[];localHrLimits=null;reportSelection={};homeDay=null;dayGesture=null;
+  localDaily=[];localWorkouts=[];localCorrections=[];localHrLimits=null;localV4Weight=null;reportSelection={};homeDay=null;dayGesture=null;
   $("dayPicker").value="";$("dayPicker").min="";$("dayPicker").max="";$("weeklyChart").setAttribute("aria-label","");
-  for(const id of ["weeklyChart","workoutList","reportContent","historyContent","coverageContent","reportDate","compareDate"])$(id).innerHTML="";
+  for(const id of ["v4Day","v4Week","weeklyChart","workoutList","reportContent","historyContent","coverageContent","reportDate","compareDate"])$(id).innerHTML="";
   for(const id of ["homeDate","dayStatus","dayWorkoutNote","weekRange","weekStepsValue","weekStepsNote","weekWorkoutValue","weekWorkoutNote","weekSummaryRange","weekSummaryHeading","hrLimitsStatus","stepsValue","stepsNote","workoutValue","dbStatus","insightText","reportNotice","toast"])$(id).textContent="";
   $("toast").classList.remove("show");
   for(let i=0;i<6;i++)$("hrLimit"+i).value="";$("hrSave").disabled=true;$("hrReset").hidden=true;
-  clearImport();clearPolarImport();$("flowMonth").value="";$("flowSteps").value="";$("flowMonthInfo").textContent="";$("flowSave").disabled=true;$("flowRemove").hidden=true;
+  clearImport();clearPolarImport();clearV4Import();$("v4Weight").value="";$("v4WeightClear").hidden=true;$("v4Day").hidden=true;$("v4Week").hidden=true;$("flowMonth").value="";$("flowSteps").value="";$("flowMonthInfo").textContent="";$("flowSave").disabled=true;$("flowRemove").hidden=true;
 }
 function lockVault(reason=""){
   epoch++;
@@ -561,6 +581,56 @@ async function saveData(next,current){
   if(session===current){current.record=record;current.data=next;render();touchVault();return true}
   return false;
 }
+function clearV4Import(){
+  $("v4Files").value="";$("v4FileInfo").textContent="Ei valittuja tiedostoja";$("v4Import").disabled=true;
+}
+$("v4Files").addEventListener("change",()=>{
+  if(!deadlineCheck()){clearV4Import();return}
+  const files=Array.from($("v4Files").files||[]);
+  $("v4FileInfo").textContent=files.length?files.length+" tiedostoa valittu":"Ei valittuja tiedostoja";
+  $("v4Import").disabled=!files.length||mutationBusy;
+});
+$("v4Import").addEventListener("click",async()=>{
+  if(!deadlineCheck()||mutationBusy)return;
+  const current=session,files=Array.from($("v4Files").files||[]);
+  if(!files.length)return;
+  mutationBusy=true;$("v4Import").disabled=true;
+  try{
+    if(files.length>120)throw Error("Valitse enintään 120 kuukausitiedostoa kerralla.");
+    const rows=[];let expected=0,months=new Set();
+    for(let i=0;i<files.length;i++){
+      if(session!==current||!deadlineCheck())return;
+      if(files[i].size>20*1024*1024)throw Error("V4-tiedoston koko ylittää 20 MiB.");
+      $("v4FileInfo").textContent="Luetaan "+(i+1)+"/"+files.length;
+      const parsed=V4.parse(JSON.parse(await files[i].text()),R.localToday());
+      rows.push(...parsed.rows);if(!months.has(parsed.month))expected+=parsed.requested||0;months.add(parsed.month);
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    if(session!==current||!deadlineCheck())return;
+    if(!rows.length){toast("Tiedostoista ei löytynyt laskettavia askel- tai minuutti-MET-sarjoja.");return}
+    const base=polarMergeBase(current.data),merged=V4.merge(base,rows);
+    if(!merged.updated){toast("V4-tiedot ovat jo tallessa.");return}
+    const days=new Set(rows.map(r=>r.date)).size,met=new Set(rows.filter(r=>r.v4.metMinutes!==undefined).map(r=>r.date)).size;
+    if(!confirm("V4: "+months.size+" kuukautta, "+days+(expected?"/"+expected:"")+" päivää, MET-dataa "+met+" päivältä. Täydennetään "+merged.filledSteps+" puuttuvaa askelpäivää. Vanhoja askelia tai harjoituksia ei korvata. Tallennetaanko salattuna?"))return;
+    if(session!==current||!deadlineCheck())return;
+    if(await saveData(merged.data,current))toast("V4-aktiivisuustiedot tallennettu salattuna.");
+  }catch(err){if(session===current)toast("V4-tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  finally{mutationBusy=false;clearV4Import()}
+});
+async function saveV4Weight(clear=false){
+  if(!deadlineCheck()||mutationBusy)return;
+  const current=session,kg=clear?null:V4.weight(Number($("v4Weight").value));
+  if(!clear&&kg===null){toast("Anna kelvollinen vertailupaino.");return}
+  mutationBusy=true;
+  try{
+    const settings=current.data.settings.filter(x=>x.key!=="v4-weight");
+    if(kg!==null)settings.push({key:"v4-weight",kg});
+    if(await saveData({...current.data,settings},current))toast(clear?"Vertailupaino poistettu.":"Vertailupaino tallennettu salattuna.");
+  }catch(err){if(session===current)toast(err.message)}
+  finally{mutationBusy=false}
+}
+$("v4WeightSave").addEventListener("click",()=>saveV4Weight());
+$("v4WeightClear").addEventListener("click",()=>saveV4Weight(true));
 $("importFile").addEventListener("change",()=>{
   if(!session||!deadlineCheck()){clearImport();return}
   const file=$("importFile").files[0];
@@ -577,6 +647,7 @@ function safeImported(data){
     const out={date:d.date,source:"import"};
     for(const k of ["steps","activeMinutes","totalCalories","activeCalories","calories"])if(valid(d[k])!==null)out[k]=d[k];
     if(out.steps!==undefined&&["samples-validated","samples-month-checked","samples-estimated"].includes(d.stepsMethod))out.stepsMethod=d.stepsMethod;
+    const v4=V4.sanitize(d.v4);if(v4)out.v4=v4;
     daily.push(out);
   }
   for(const w of data.workouts){
@@ -593,11 +664,12 @@ function safeImported(data){
   }
   const settings=R.monthlyCorrections(data.settings).map(c=>({key:"flow-month-"+c.month,steps:c.steps}));
   const limits=R.hrLimits(data.settings);if(limits)settings.push({key:"hr-zones",limits});
+  const kg=V4.refWeight(data.settings);if(kg!==null)settings.push({key:"v4-weight",kg});
   return {daily,workouts,settings};
 }
 function mergeImported(current,incoming){
   const daily=new Map(current.daily.map(d=>[d.date,d])),workouts=new Map(current.workouts.map(w=>[w.id,w]));
-  for(const d of incoming.daily)daily.set(d.date,d);
+  for(const d of incoming.daily){const old=daily.get(d.date);daily.set(d.date,old?.v4&&!d.v4?{...d,v4:old.v4}:d);}
   for(const w of incoming.workouts)workouts.set(w.id,w);
   const importedSettings=incoming.settings||[],keys=new Set(importedSettings.map(s=>s.key));
   const settings=current.settings.filter(s=>s.key!=="app"&&!keys.has(s.key)).concat(importedSettings);

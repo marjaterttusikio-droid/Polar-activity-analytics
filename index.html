@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.6.3 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.7.0 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -66,6 +66,7 @@
         <article class="metric-card"><span>Askeleet</span><strong id="stepsValue">—</strong><small id="stepsNote"></small></article>
         <article class="metric-card"><span>Harjoitukset</span><strong id="workoutValue">—</strong><small id="dayWorkoutNote">Kirjatut harjoitukset</small></article>
       </div>
+      <article class="card" id="v4Day" hidden></article>
       <article class="card week-summary">
         <h3 id="weekSummaryHeading">Viimeiset 7 päivää</h3>
         <p id="weekSummaryRange" class="muted"></p>
@@ -74,6 +75,7 @@
           <div class="metric-card"><span>Harjoitukset</span><strong id="weekWorkoutValue">—</strong><small id="weekWorkoutNote"></small></div>
         </div>
       </article>
+      <article class="card" id="v4Week" hidden></article>
       <article class="card">
         <div class="card-title"><div><p class="eyebrow" id="weekRange">7 PÄIVÄÄ</p><h3>Askeleet päivittäin</h3></div><span class="unit">askelta</span></div>
         <div id="weeklyChart" class="weekly-step-chart" role="img" aria-label="Viikon askelmäärät"></div>
@@ -126,7 +128,7 @@
           <button type="button" class="history-period active" data-history="year" aria-pressed="true">Kaikki vuodet</button>
           <button type="button" class="history-period" data-history="month" aria-pressed="false">Kaikki kuukaudet</button>
         </div>
-        <label for="historyMeasure">Askelmäärät</label><select id="historyMeasure"><option value="total">Kokonaismäärät</option><option value="avg">Päiväkeskiarvot</option></select>
+        <label for="historyMeasure">Mittarit</label><select id="historyMeasure"><option value="total">Kokonaismäärät</option><option value="avg">Päiväkeskiarvot</option></select>
         <label class="compare-auto"><input type="checkbox" id="historyWide" checked> Leveät, sivuttain vieritettävät kuvaajat</label>
       </article>
       <div id="historyContent"></div>
@@ -135,6 +137,24 @@
     <section id="data" class="panel">
       <div class="section-heading"><div><h2>Omat tiedot</h2></div></div>
       <article class="card storage-card"><div class="storage-icon">▣</div><div><strong>Tallennus tässä puhelimessa</strong><p class="muted">Tietosi säilyvät salattuina tässä selaimessa.</p><span id="dbStatus" class="chip green">Paikallinen tietokanta alustetaan…</span><p class="fineprint">Automaattinen lukitus 15 minuutissa.</p><button id="lockDataBtn" class="text-btn">Lukitse nyt</button></div></article>
+      <article class="card">
+        <h3>Tuo Polar V4 -aktiivisuustiedot</h3>
+        <p class="muted">Valitse yksi tai useita yhteystyökalun lataamia kuukausien JSON-tiedostoja. Aiemmat tiedot säilyvät.</p>
+        <label class="file-btn">Valitse V4-tiedostot<input id="v4Files" type="file" accept=".json,application/json" multiple></label>
+        <p class="muted" id="v4FileInfo" role="status">Ei valittuja tiedostoja</p>
+        <button id="v4Import" class="primary-btn" disabled>Tuo V4-tiedot</button>
+        <p class="fineprint">Laskenta tapahtuu puhelimessa. Vain päiväyhteenvedot tallennetaan salattuun tietokantaan.</p>
+        <details class="report-options">
+          <summary>Kalorikulutuksen arviointi</summary>
+          <div class="report-option-fields">
+            <label for="v4Weight">Vertailupaino (kg)</label>
+            <input id="v4Weight" type="number" min="20" max="400" step="0.1" inputmode="decimal" placeholder="Valinnainen">
+            <button id="v4WeightSave" class="secondary-btn">Tallenna vertailupaino</button>
+            <button id="v4WeightClear" class="text-btn" hidden>Poista vertailupaino</button>
+            <p class="fineprint">Samaa painoa käytetään kaikkina vuosina. MET-arvoista arvioidaan energiankulutus vain mitatulta ajalta, ei puuttuvilta tunneilta. Ei Polarin oma kaloriluku.</p>
+          </div>
+        </details>
+      </article>
       <article class="card polar-import-card">
         <h3>Tuo Polar-historiatiedot</h3>
         <p class="muted">Valitse Polarilta ladattu ZIP tai JSON-tiedostot. Tuonti täydentää aiempia tietoja paikallisesti.</p>
@@ -207,12 +227,13 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.6.3 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.7.0 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="reports.js"></script>
   <script src="vault.js"></script>
   <script src="polar-import.js"></script>
+  <script src="v4.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

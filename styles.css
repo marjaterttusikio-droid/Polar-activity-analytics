@@ -183,3 +183,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .hr-zone-bar{grid-column:1/-1;background:#e8edf1;border-radius:4px;height:7px;overflow:hidden}
 .hr-zone-bar span{display:block;height:100%}
 .history-chart-scroll{direction:ltr}
+
+#v4Day .metric-grid, #v4Week .metric-grid {margin-top:12px}
+#v4Day .metric-card, #v4Week .metric-card {min-width:0;overflow-wrap:anywhere}

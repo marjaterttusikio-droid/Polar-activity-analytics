@@ -1,5 +1,3 @@
-const DB_NAME = "polar-activity-analytics";
-const DB_VERSION = 1;
 let db;
 let deferredPrompt;
 
@@ -21,23 +19,6 @@ const sample = {
   ]
 };
 
-function openDB() {
-  return new Promise((resolve,reject)=>{
-    const req=indexedDB.open(DB_NAME,DB_VERSION);
-    req.onupgradeneeded=()=>{
-      const d=req.result;
-      if(!d.objectStoreNames.contains("daily")) d.createObjectStore("daily",{keyPath:"date"});
-      if(!d.objectStoreNames.contains("workouts")) d.createObjectStore("workouts",{keyPath:"id"});
-      if(!d.objectStoreNames.contains("settings")) d.createObjectStore("settings",{keyPath:"key"});
-    };
-    req.onsuccess=()=>resolve(req.result);
-    req.onerror=()=>reject(req.error);
-  });
-}
-function tx(store,mode="readonly"){return db.transaction(store,mode).objectStore(store)}
-function getAll(store){return new Promise((resolve,reject)=>{const r=tx(store).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
-function put(store,value){return new Promise((resolve,reject)=>{const r=tx(store,"readwrite").put(value);r.onsuccess=()=>resolve();r.onerror=()=>reject(r.error)})}
-function clearStore(store){return new Promise((resolve,reject)=>{const r=tx(store,"readwrite").clear();r.onsuccess=()=>resolve();r.onerror=()=>reject(r.error)})}
 function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
 function fmt(n){return Number(n||0).toLocaleString("fi-FI")}
 function dateLabel(date){return new Date(date+"T12:00:00").toLocaleDateString("fi-FI",{day:"numeric",month:"numeric"})}
@@ -67,17 +48,13 @@ const demoReports=(()=>{
   const known=new Set(sample.workouts.map(w=>w.date));
   return {daily,workouts:[...workouts.filter(w=>!known.has(w.date)),...sample.workouts.filter(w=>w.date<=end)]};
 })();
-async function seedIfEmpty(){
-  const rows=await getAll("daily"), ws=await getAll("workouts");
-  const settings=await getAll("settings");
-  if(!rows.length&&!ws.length&&!settings.length)await put("settings",{key:"app",source:"sample",lastUpdated:null});
-}
-async function render(){
-  const daily=(await getAll("daily")).filter(x=>R.validDate(x.date)).sort((a,b)=>a.date.localeCompare(b.date));
-  const workouts=(await getAll("workouts")).filter(x=>R.validDate(x.date)).sort((a,b)=>b.date.localeCompare(a.date));
+function render(){
+  if(!session?.data)return;
+  const daily=session.data.daily.filter(x=>R.validDate(x.date)).sort((a,b)=>a.date.localeCompare(b.date));
+  const workouts=session.data.workouts.filter(x=>R.validDate(x.date)).sort((a,b)=>b.date.localeCompare(a.date));
   localDaily=daily.filter(x=>!isDemo(x,"daily"));
   localWorkouts=workouts.filter(x=>!isDemo(x,"workouts"));
-  const settings=(await getAll("settings")).find(x=>x.key==="app")||{};
+  const settings=session.data.settings.find(x=>x.key==="app")||{};
   const isSample=!localDaily.length&&!localWorkouts.length;
   const shownD=isSample?sampleDaily:localDaily, shownW=isSample?sample.workouts:localWorkouts;
   const latest=shownD.at(-1),latestDate=latest?.date||shownW[0]?.date;
@@ -92,7 +69,7 @@ async function render(){
   $("syncTitle").textContent=isSample?"Esimerkkitiedot käytössä":"Omat tuodut tiedot";
   $("sourceChip").textContent=isSample?"Esimerkkidata":"Tuodut tiedot";
   $("syncText").textContent=settings.lastUpdated?"Viimeisin tuonti: "+new Date(settings.lastUpdated).toLocaleString("fi-FI")+" · Ei suoraa Polar-yhteyttä":"Polar-yhteyttä ei ole vielä liitetty.";
-  $("dbStatus").textContent="Paikallinen tietokanta käytössä";
+  $("dbStatus").textContent="Salattu paikallinen tietokanta käytössä";
   $("todayLabel").textContent=new Date().toLocaleDateString("fi-FI",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   renderWeekly(shownD.slice(-7));renderHours(isSample);renderWorkouts(shownW);
   const known=shownD.map(d=>valid(d.steps)).filter(n=>n!==null);
@@ -129,39 +106,10 @@ function switchTab(name){
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 document.getElementById("syncBtn").addEventListener("click",()=>toast("Polar-yhteys ei ole vielä käytössä. Voit tuoda JSON-varmuuskopion."));
-document.getElementById("exportBtn").addEventListener("click",async()=>{
-  const payload={format:"polar-activity-analytics-backup",version:2,exportedAt:new Date().toISOString(),daily:(await getAll("daily")).map(d=>({...d,source:isDemo(d,"daily")?"sample":d.source||"import"})),workouts:(await getAll("workouts")).map(w=>({...w,source:isDemo(w,"workouts")?"sample":w.source||"import"}))};
-  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="polar-activity-backup.json";a.click();URL.revokeObjectURL(a.href);toast("Varmuuskopio ladattu.");
-});
-document.getElementById("importFile").addEventListener("change",async e=>{
-  const file=e.target.files[0];if(!file)return;
-  try{
-    const data=JSON.parse(await file.text());
-    if(!Array.isArray(data.daily)||!Array.isArray(data.workouts))throw new Error("Tiedostomuoto ei kelpaa.");
-    const importedDaily=data.daily.filter(d=>d&&R.validDate(d.date)).map(d=>({...d,source:isDemo(d,"daily")?"sample":"import"}));
-    const importedWorkouts=data.workouts.filter(w=>w&&R.validDate(w.date)&&((typeof w.id==="string"&&w.id.trim())||(typeof w.id==="number"&&Number.isFinite(w.id)))).map(w=>({...w,source:isDemo(w,"workouts")?"sample":"import"}));
-    if(importedDaily.length+importedWorkouts.length!==data.daily.length+data.workouts.length)throw new Error("Tiedostossa on virheellisiä päivämääriä tai harjoitustunnisteita.");
-    if(!confirm("Tuodaanko tiedot? Samalla päivämäärällä tai harjoitustunnuksella olevat omat tiedot korvataan tuoduilla tiedoilla. Esimerkkirivejä ei tuoda.")){e.target.value="";return;}
-    await new Promise((resolve,reject)=>{
-      const t=db.transaction(["daily","workouts","settings"],"readwrite");
-      for(const d of importedDaily)if(d.source!=="sample")t.objectStore("daily").put(d);
-      for(const w of importedWorkouts)if(w.source!=="sample")t.objectStore("workouts").put(w);
-      t.objectStore("settings").put({key:"app",source:"import",lastUpdated:new Date().toISOString()});
-      t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);
-    });
-    await render();toast("Tiedot tuotu tähän puhelimeen.");
-  }catch(err){toast("Tuonti epäonnistui: "+err.message)}
-  e.target.value="";
-});
-document.getElementById("clearBtn").addEventListener("click",async()=>{
-  if(!confirm("Poistetaanko kaikki tämän sovelluksen paikalliset tiedot tältä selaimelta?"))return;
-  await clearStore("daily");await clearStore("workouts");await clearStore("settings");await seedIfEmpty();await render();toast("Paikalliset tiedot tyhjennetty. Näytetään esimerkkitiedot.");
-});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;document.getElementById("installBtn").hidden=false});
 document.getElementById("installBtn").addEventListener("click",async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();deferredPrompt=null;document.getElementById("installBtn").hidden=true});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
-(async()=>{try{db=await openDB();await seedIfEmpty();await render();if(navigator.storage?.persist){const granted=await navigator.storage.persist();if(!granted)console.info("Persistent storage not granted by browser.");}}catch(e){document.getElementById("dbStatus").textContent="Tietokannan avaus epäonnistui";toast("Paikallinen tietokanta ei käynnistynyt tässä selaimessa.")}})();
+
 
 function sourceData(){return $("reportSource").value==="demo"?demoReports:{daily:localDaily,workouts:localWorkouts}}
 function periodLabel(key){
@@ -383,3 +331,237 @@ function renderHistory(){
   if(!demo&&daily.some(d=>valid(d.calories)!==null&&valid(d.totalCalories)===null&&valid(d.activeCalories)===null))html+='<p class="muted">Vanhan varmuuskopion calories-kentän merkitys ei ole varma. Sitä ei lasketa kumpaankaan kalorimittariin ilman erillistä luokitusta.</p>';
   $("historyContent").innerHTML=html;
 }
+
+/* 2.3 security controller. All live user records exist only in the unlocked
+   session. Persisted state is a single authenticated encrypted vault. */
+const V=window.PolarVault;
+const IDLE_MS=3*60*1000;
+let session=null,vaultExists=false,securityReady=false,authBusy=false,mutationBusy=false,epoch=0,lastActivity=0,idleTimer=null;
+let channel=null;
+try{if(typeof BroadcastChannel!=="undefined"){channel=new BroadcastChannel("polar-vault-2.3");channel.onmessage=()=>{if(session||authBusy)lockVault("Tietokanta muuttui toisessa välilehdessä. Avaa sovellus uudelleen.");refreshLockState()}}}catch(_){}
+const emitChanged=()=>{try{channel?.postMessage("changed")}catch(_){}};
+function emptyVault(){return {daily:[],workouts:[],settings:[]}}
+function lockMessage(msg=""){
+  $("lockError").textContent=msg;
+}
+function showLock(){
+  const create=!vaultExists;
+  $("lockTitle").textContent=create?"Suojaa omat tietosi":"Polar Activity – lukittu";
+  $("lockInfo").textContent=!securityReady?"Turvallista tallennustilaa alustetaan…":create?"Luo oma salalause (vähintään 14 merkkiä). Aiemmin tallennetut tiedot siirretään salattuun tietokantaan samalla kertaa.":"Avaa paikalliset tietosi salasanalla.";
+  $("unlockForm").hidden=!securityReady;
+  $("confirmPasswordRow").hidden=!create;
+  $("vaultConfirm").required=create&&securityReady;
+  $("unlockBtn").textContent=create?"Luo salattu tietokanta":"Avaa sovellus";
+  $("unlockBtn").disabled=authBusy||!securityReady;
+  $("passwordWarning").hidden=!securityReady;
+  $("resetVaultBtn").hidden=!securityReady||!vaultExists;
+  $("resetVaultBtn").disabled=authBusy||mutationBusy;
+}
+function clearImport(){
+  $("importFile").value="";$("importPassword").value="";
+  $("importFilename").textContent="Ei valittua tiedostoa";
+  $("importPasswordRow").hidden=true;$("importBtn").disabled=true;
+}
+function clearRenderedData(){
+  localDaily=[];localWorkouts=[];reportSelection={};reportReady=false;historyReady=false;
+  for(const id of ["weeklyChart","hourChart","workoutList","reportContent","historyContent","reportDate","compareDate"])$(id).innerHTML="";
+  for(const id of ["homeDate","stepsValue","stepsGoal","minutesValue","caloriesValue","workoutValue","syncTitle","sourceChip","syncText","dbStatus","todayLabel","insightText","hoursNote","idleValue","idleNote","boutsValue","boutsNote","reportNotice","historyNotice","toast"])$(id).textContent="";
+  $("stepsProgress").style.width="0%";$("toast").classList.remove("show");
+  $("reportSource").value="local";$("historySource").value="local";
+  clearImport();
+}
+function lockVault(reason=""){
+  epoch++;
+  if(idleTimer!==null){clearTimeout(idleTimer);idleTimer=null}
+  // Drop application references and remove sensitive rendered contents. Browser
+  // JS cannot promise forensic erasure of already allocated memory.
+  if(session){session.key=null;session.data=null;session.record=null;session=null}
+  $("appShell").hidden=true;$("appShell").inert=true;
+  clearRenderedData();
+  $("vaultPassword").value="";$("vaultConfirm").value="";
+  $("lockScreen").hidden=false;
+  showLock();lockMessage(reason);
+}
+function deadlineCheck(){
+  if(!session)return false;
+  if(Date.now()-lastActivity>=IDLE_MS){lockVault("Sovellus lukittui käyttämättömyyden vuoksi.");return false}
+  return true;
+}
+function scheduleIdle(){
+  if(idleTimer!==null)clearTimeout(idleTimer);
+  if(session)idleTimer=setTimeout(()=>{if(deadlineCheck())scheduleIdle()},Math.max(1,IDLE_MS-(Date.now()-lastActivity)));
+}
+function touchVault(){
+  if(!deadlineCheck())return;
+  lastActivity=Date.now();scheduleIdle();
+}
+for(const event of ["pointerdown","keydown","touchstart","scroll"]){document.addEventListener(event,touchVault,{capture:true,passive:true})}
+document.addEventListener("visibilitychange",()=>{if(session){if(deadlineCheck())scheduleIdle()}});
+window.addEventListener("pageshow",()=>{if(session&&deadlineCheck())scheduleIdle()});
+window.addEventListener("pagehide",()=>{lockVault()});
+function activateSession(opened){
+  session=opened;vaultExists=true;lastActivity=Date.now();
+  try{render()}
+  catch(_){lockVault("Tietojen näyttäminen epäonnistui. Salattuja tietoja ei poistettu.");return}
+  $("lockScreen").hidden=true;$("appShell").hidden=false;$("appShell").inert=false;
+  $("vaultPassword").value="";$("vaultConfirm").value="";
+  scheduleIdle();
+}
+async function refreshLockState(){
+  if(!db||session||authBusy)return;
+  const stamp=epoch;
+  try{const row=await V.readVault(db);if(stamp===epoch&&!session){vaultExists=!!row;showLock()}}
+  catch(_){if(stamp===epoch)lockMessage("Tietokannan tilan lukeminen epäonnistui. Älä poista tietoja.")}
+}
+async function submitUnlock(e){
+  e.preventDefault();if(!securityReady||authBusy||session)return;
+  const password=$("vaultPassword").value,confirmPassword=$("vaultConfirm").value,creating=!vaultExists;
+  $("vaultPassword").value="";$("vaultConfirm").value="";
+  if(creating&&(password!==confirmPassword||password.length<14)){lockMessage("Salasanojen on täsmättävä ja oltava vähintään 14 merkkiä.");return}
+  authBusy=true;showLock();lockMessage("Avataan salattua tallennustilaa…");const stamp=epoch;
+  try{
+    const existing=await V.readVault(db);
+    if(stamp!==epoch)return;
+    if(creating!==!existing){vaultExists=!!existing;throw new Error("Tietokannan tila muuttui. Anna salasana uudelleen.")}
+    let opened;
+    if(existing){
+      opened=await V.unlock(existing,password);
+      if(stamp!==epoch)return;
+      const latest=await V.readVault(db);
+      if(!V.sameRecord(latest,existing))throw new Error("Tietokanta muuttui toisessa välilehdessä. Avaa uudelleen.");
+    }else{
+      const data=await V.readLegacy(db);
+      if(stamp!==epoch)return;
+      opened=await V.create(data,password);
+      if(stamp!==epoch)return;
+      // Verify the exact encrypted payload with the chosen password before the
+      // transaction clears the previous plaintext rows.
+      const verified=await V.unlock(opened.record,password);
+      if(JSON.stringify(verified.data)!==JSON.stringify(data))throw new Error("Siirron varmistus epäonnistui. Vanhat tiedot säilyvät.");
+      if(stamp!==epoch)return;
+      await V.commit(db,null,opened.record,true);
+      vaultExists=true;emitChanged();
+    }
+    if(stamp!==epoch){await refreshLockState();return}
+    lockMessage("");activateSession(opened);
+  }catch(err){
+    if(stamp===epoch&&!session){lockMessage(err?.message||"Salatun tietokannan avaus epäonnistui.")}
+  }finally{authBusy=false;if(!session){showLock();refreshLockState()}}
+}
+$("unlockForm").addEventListener("submit",submitUnlock);
+$("lockBtn").addEventListener("click",()=>lockVault("Sovellus lukittu."));
+$("lockDataBtn").addEventListener("click",()=>lockVault("Sovellus lukittu."));
+$("resetVaultBtn").addEventListener("click",async()=>{
+  if(!securityReady||authBusy||session||!vaultExists)return;
+  if(!confirm("Unohtunutta salasanaa ei voi palauttaa. Salatun tietokannan poistaminen hävittää paikalliset tietosi pysyvästi, ellei sinulla ole avattavaa varmuuskopiota. Haluatko varmasti jatkaa?"))return;
+  if(prompt("Vahvista kirjoittamalla POISTA.")!=="POISTA")return;
+  authBusy=true;showLock();const stamp=epoch;
+  try{
+    const row=await V.readVault(db);
+    if(stamp!==epoch)return;
+    await V.commit(db,row,null,true);vaultExists=false;emitChanged();
+    lockVault("Lukittu tietokanta poistettu. Luo uusi salasana; voit sen jälkeen tuoda avattavan varmuuskopion.");
+  }catch(err){lockMessage(err?.message||"Poisto epäonnistui.")}
+  finally{authBusy=false;showLock();refreshLockState()}
+});
+async function saveData(next,current){
+  if(session!==current||!deadlineCheck())throw new Error("Sovellus on lukittu. Avaa ja yritä uudelleen.");
+  const old=current.record,key=current.key;
+  const record=await V.seal(next,key,old,old.revision+1);
+  if(session!==current||!deadlineCheck())throw new Error("Sovellus lukittui. Muutoksia ei tallennettu.");
+  try{await V.commit(db,old,record)}catch(err){if(session===current)lockVault(err.message);throw err}
+  emitChanged();
+  if(session===current){current.record=record;current.data=next;render();touchVault();return true}
+  return false;
+}
+$("importFile").addEventListener("change",()=>{
+  if(!session||!deadlineCheck()){clearImport();return}
+  const file=$("importFile").files[0];
+  $("importFilename").textContent=file?file.name:"Ei valittua tiedostoa";
+  $("importPasswordRow").hidden=!file;$("importPassword").value="";
+  $("importBtn").disabled=!file||mutationBusy;
+});
+function safeImported(data){
+  if(!data||!Array.isArray(data.daily)||!Array.isArray(data.workouts))throw new Error("Tiedostomuoto ei kelpaa.");
+  const daily=[],workouts=[];
+  for(const d of data.daily){
+    if(!d||!R.validDate(d.date))throw new Error("Tiedostossa on virheellinen päivämäärä.");
+    if(isDemo(d,"daily"))continue;
+    const out={date:d.date,source:"import"};
+    for(const k of ["steps","activeMinutes","totalCalories","activeCalories","calories"])if(valid(d[k])!==null)out[k]=d[k];
+    daily.push(out);
+  }
+  for(const w of data.workouts){
+    if(!w||!R.validDate(w.date)||!((typeof w.id==="string"&&w.id.trim()&&w.id.length<=512)||(typeof w.id==="number"&&Number.isFinite(w.id))))throw new Error("Tiedostossa on virheellinen harjoitustunniste tai päivämäärä.");
+    if(isDemo(w,"workouts"))continue;
+    const out={id:w.id,date:w.date,source:"import"};
+    if(typeof w.sport==="string")out.sport=w.sport.slice(0,256);
+    // Keep supported summary metrics; never copy raw routes, GPS, exact
+    // clock times, personal profiles, continuous samples or unknown fields.
+    for(const k of ["durationMin","distanceKm","avgHr","maxHr"])if(valid(w[k])!==null)out[k]=w[k];
+    workouts.push(out);
+  }
+  return {daily,workouts};
+}
+function mergeImported(current,incoming){
+  const daily=new Map(current.daily.map(d=>[d.date,d])),workouts=new Map(current.workouts.map(w=>[w.id,w]));
+  for(const d of incoming.daily)daily.set(d.date,d);
+  for(const w of incoming.workouts)workouts.set(w.id,w);
+  const settings=current.settings.filter(s=>s.key!=="app");
+  settings.push({key:"app",source:"import",lastUpdated:new Date().toISOString()});
+  return {daily:[...daily.values()],workouts:[...workouts.values()],settings};
+}
+$("importBtn").addEventListener("click",async()=>{
+  if(!deadlineCheck()||mutationBusy)return;
+  const current=session,file=$("importFile").files[0],password=$("importPassword").value;
+  if(!file)return;
+  $("importPassword").value="";mutationBusy=true;$("importBtn").disabled=true;
+  try{
+    if(file.size>V.MAX_FILE)throw new Error("Tiedosto on liian suuri. Enimmäiskoko on 65 MiB.");
+    let input=JSON.parse(await file.text());
+    if(session!==current||!deadlineCheck())return;
+    if(input?.format===V.FORMAT){
+      const imported=await V.unlock(input,password);input=imported.data;imported.key=null;
+    }else if(!confirm("Tiedosto on vanha salaamaton JSON-varmuuskopio. Tuodaanko se salattuun tietokantaan? Alkuperäinen tiedosto pysyy salaamattomana."))return;
+    if(session!==current||!deadlineCheck())return;
+    const incoming=safeImported(input);
+    if(!incoming.daily.length&&!incoming.workouts.length){toast("Tiedosto ei sisällä tuettavia omia tietoja.");return}
+    if(!confirm("Tuodaanko "+incoming.daily.length+" päivätietuetta ja "+incoming.workouts.length+" harjoitusta? Samannimiset päivät tai harjoitustunnisteet päivittyvät."))return;
+    if(session!==current||!deadlineCheck())return;
+    const next=mergeImported(current.data,incoming);
+    if(await saveData(next,current))toast("Tiedot tuotu salattuun puhelimen tietokantaan.");
+  }catch(err){if(session===current)toast("Tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  finally{mutationBusy=false;clearImport()}
+});
+$("exportBtn").addEventListener("click",async()=>{
+  if(!deadlineCheck()||mutationBusy)return;
+  const current=session;mutationBusy=true;
+  try{
+    const record=await V.readVault(db);
+    if(session!==current||!deadlineCheck())return;
+    if(!V.sameRecord(record,current.record)){lockVault("Tietokanta muuttui. Avaa uudelleen ennen varmuuskopiota.");return}
+    const blob=new Blob([JSON.stringify(record)],{type:"application/json"}),url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download="polar-activity-"+R.localToday()+".polarbackup";document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),10000);toast("Salattu varmuuskopio ladattu. Tarvitset nykyisen salasanan sen avaamiseen.");
+  }catch(err){if(session===current)toast("Varmuuskopio epäonnistui: "+err.message)}
+  finally{mutationBusy=false}
+});
+$("clearBtn").addEventListener("click",async()=>{
+  if(!deadlineCheck()||mutationBusy)return;
+  if(!confirm("Poistetaanko kaikki paikalliset harjoitus- ja aktiivisuustiedot? Tämä ei poista salasanaa eikä Polar Flow -tietoja. Varmista, että sinulla on tarvittaessa salattu varmuuskopio."))return;
+  const current=session;if(!current||!deadlineCheck())return;
+  mutationBusy=true;
+  try{if(await saveData(emptyVault(),current))toast("Paikalliset tiedot tyhjennetty. Salasanasi säilyy.")}
+  catch(err){if(session===current)toast(err.message)}
+  finally{mutationBusy=false}
+});
+async function initSecurity(){
+  try{
+    if(!window.isSecureContext||!window.crypto?.subtle)throw new Error("Turvallinen salaus edellyttää HTTPS-yhteyttä ja yhteensopivaa selainta.");
+    db=await V.openDatabase(()=>{$("lockInfo").textContent="Sulje sovelluksen muut vanhat välilehdet ja sovelluksen ikkunat, jotta tietokannan päivitys voi jatkua."});
+    db.onversionchange=()=>{db.close();securityReady=false;lockVault("Tietokanta päivittyi. Sulje sovellus ja avaa se uudelleen.")};
+    const row=await V.readVault(db);vaultExists=!!row;securityReady=true;showLock();
+    if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
+  }catch(err){securityReady=false;showLock();lockMessage(err?.message||"Salattua tietokantaa ei voitu avata.")}
+}
+initSecurity();

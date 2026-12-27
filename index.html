@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101b2a">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="description" content="Henkilökohtainen Polar-aktiivisuuden analyysisovellus.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -11,9 +13,30 @@
   <title>Polar Activity Analytics</title>
 </head>
 <body>
+  <section id="lockScreen" class="lock-screen" aria-labelledby="lockTitle">
+    <article class="card lock-card">
+      <div class="brand-mark">P</div>
+      <h1 id="lockTitle">Salattu Polar Activity</h1>
+      <p id="lockInfo" class="muted" role="status">Turvallista tallennustilaa alustetaan…</p>
+      <form id="unlockForm" hidden>
+        <label for="vaultPassword">Salasana</label>
+        <input id="vaultPassword" type="password" maxlength="512" autocomplete="off" spellcheck="false" required>
+        <div id="confirmPasswordRow" hidden>
+          <label for="vaultConfirm">Vahvista salasana</label>
+          <input id="vaultConfirm" type="password" maxlength="512" autocomplete="off" spellcheck="false">
+        </div>
+        <button id="unlockBtn" type="submit" class="primary-btn">Avaa sovellus</button>
+      </form>
+      <p id="lockError" class="lock-error" role="alert"></p>
+      <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
+      <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
+    </article>
+    <p class="fineprint">Versio 2.3 · Ei Polar-tuote</p>
+  </section>
+  <div id="appShell" hidden inert>
   <header class="topbar">
     <div class="brand"><span class="brand-mark">P</span><div><strong>Polar Activity</strong><small>Oma analyysikeskus</small></div></div>
-    <button id="installBtn" class="icon-btn" hidden aria-label="Asenna sovellus">＋</button>
+    <div class="top-actions"><button id="lockBtn" class="icon-btn lock-button" aria-label="Lukitse sovellus">Lukitse</button><button id="installBtn" class="icon-btn" hidden aria-label="Asenna sovellus">＋</button></div>
   </header>
 
   <main>
@@ -118,16 +141,24 @@
 
     <section id="data" class="panel">
       <div class="section-heading"><div><p class="eyebrow">TIETOJEN HALLINTA</p><h2>Omat tiedot</h2></div></div>
-      <article class="card storage-card"><div class="storage-icon">▣</div><div><strong>Tallennus tässä puhelimessa</strong><p class="muted">Tiedot tallennetaan tämän selaimen paikalliseen tietokantaan. Niitä ei lähetetä analysoitavaksi pilveen.</p><span id="dbStatus" class="chip green">Paikallinen tietokanta alustetaan…</span></div></article>
+      <article class="card storage-card"><div class="storage-icon">▣</div><div><strong>Tallennus tässä puhelimessa</strong><p class="muted">Tiedot tallennetaan salattuna tämän selaimen paikalliseen tietokantaan. Ne avataan lukemista varten vasta salasanalla.</p><span id="dbStatus" class="chip green">Paikallinen tietokanta alustetaan…</span></div></article>
       <article class="card">
         <h3>Tuo omia tietoja</h3>
-        <p class="muted">Voit tuoda sovelluksen JSON-muotoisen varmuuskopion. Polar Flow -tuonti lisätään erikseen.</p>
-        <label class="file-btn">Valitse JSON-tiedosto<input id="importFile" type="file" accept=".json,application/json"></label>
+        <p class="muted">Tuo salattu .polarbackup-tiedosto tai vanha JSON-varmuuskopio. Samalla päivämäärällä tai tunnuksella olevat tiedot päivittyvät. Uudet tuonnit eivät tallenna GPS-reittejä, kellonaikoja tai raakamittauksia.</p>
+        <label class="file-btn">Valitse tiedosto<input id="importFile" type="file" accept=".polarbackup,.json,application/json"></label>
+        <p id="importFilename" class="muted">Ei valittua tiedostoa</p>
+        <div id="importPasswordRow" class="security-field" hidden><label for="importPassword">Salatun varmuuskopion salasana</label><input id="importPassword" type="password" maxlength="512" autocomplete="off"></div>
+        <button id="importBtn" class="secondary-btn" disabled>Tuo valittu tiedosto</button>
       </article>
       <article class="card">
         <h3>Varmuuskopio</h3>
-        <p class="muted">Lataa sovelluksen tietokanta salaamattomana JSON-tiedostona. Säilytä tiedosto vain turvallisessa paikassa; älä lataa sitä GitHubiin.</p>
-        <button id="exportBtn" class="secondary-btn">Vie omat tiedot</button>
+        <p class="muted">Lataa salattu varmuuskopio. Sen avaamiseen tarvitaan nykyinen sovelluksen salasanasi. Säilytä varmuuskopio turvallisesti; älä lataa sitä GitHubiin.</p>
+        <button id="exportBtn" class="secondary-btn">Lataa salattu varmuuskopio</button>
+      </article>
+      <article class="card">
+        <h3>Sovelluksen lukitus</h3>
+        <p class="muted">Sovellus lukittuu automaattisesti kolmen minuutin käyttämättömyyden jälkeen. Lukitse myös aina, kun lopetat käytön.</p>
+        <button id="lockDataBtn" class="secondary-btn">Lukitse nyt</button>
       </article>
       <article class="card danger-zone">
         <h3>Tyhjennä paikalliset tiedot</h3>
@@ -138,9 +169,11 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.2 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.3 · Ei Polar-tuote</span></footer>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="reports.js"></script>
+  <script src="vault.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

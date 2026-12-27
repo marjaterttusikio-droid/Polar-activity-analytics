@@ -33,3 +33,43 @@ details summary{color:#126d58;font-size:13px;font-weight:600;cursor:pointer;padd
 @media(min-width:650px){.report-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .bar.missing{min-height:0;background:transparent}
 .report-chart text{font-size:13px}
+
+/* 2.1: independent periods, consistent color coding and paired charts. */
+.report-date-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.report-date-field{display:grid;gap:6px;min-width:0}
+.report-date-field select{min-width:0;font-size:14px;padding:10px 6px}
+.compare-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;vertical-align:baseline}
+.selected-dot{background:#168d75}
+.comparison-dot{background:#4779b8}
+.compare-auto{display:flex;align-items:center;gap:8px;min-height:32px}
+.compare-auto input{width:18px;height:18px;accent-color:#168d75}
+.comparison-periods{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.comparison-periods>div{border:1px solid var(--line);border-radius:11px;padding:10px;min-width:0;overflow-wrap:anywhere}
+.comparison-periods strong{font-size:15px;margin-left:5px}
+.comparison-periods small{display:block;color:#546478;font-size:11px;line-height:1.55;margin-top:5px}
+.report-summary-heading{font-size:14px;margin:17px 0 8px}
+.comparison-table table{min-width:480px}
+.report-table .selected-heading{border-top:3px solid #168d75}
+.report-table .comparison-heading{border-top:3px solid #4779b8}
+.comparison-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:12px;font-weight:600;color:#34475c}
+.comparison-legend span{display:inline-flex;align-items:center;gap:6px}
+.sport-subheading{font-size:13px;margin:18px 0 4px}
+.sport-pair{display:grid;gap:5px}
+.sport-pair>strong{font-size:12px}
+.sport-pair-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(65px,auto);align-items:center;gap:8px}
+.sport-pair-row .sport-track{margin:0}
+.sport-pair-row>span{text-align:right;font-size:11px}
+@media(max-width:370px){.report-date-grid{grid-template-columns:1fr}.comparison-periods{gap:7px}.comparison-periods>div{padding:8px}}
+
+/* 2.2 – long-term trends, fit the whole history or scroll a detailed timeline. */
+.history-period{min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--ink);font:700 14px system-ui;cursor:pointer}
+.history-period.active{background:var(--navy);color:white}
+.history-dates{font-weight:750;font-size:17px;margin:6px 0}
+.history-overview .muted{margin-top:7px}
+.history-chart-intro{margin:15px 3px 4px;line-height:1.55}
+.history-partial-dot{background:#ac6b16}
+.history-chart-scroll{overflow-x:auto;max-width:100%;padding-bottom:4px}
+.history-chart{display:block;min-width:0;max-width:100%}
+.history-table table{min-width:890px}
+.history-table th:first-child{min-width:112px}
+.history-table td{min-width:106px}

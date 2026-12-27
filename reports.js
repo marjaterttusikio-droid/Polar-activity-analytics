@@ -32,6 +32,30 @@
     }
     return {start:iso(start),end:currentEnd,fullEnd:iso(end),prevStart:iso(prevStart),prevEnd,partial, future:currentEnd<iso(start)};
   }
+  function keyFor(period,dateString){return dateString.slice(0,period==='year'?4:7)}
+  function previousKey(period,key){return keyFor(period,range(period,key).prevStart)}
+  // Both full periods remain full. For a live period, align calendar positions
+  // symmetrically, clamping to the shorter month (including leap February).
+  function compareRanges(period,selected,comparison,today=localToday(),mode='matched'){
+    const a=range(period,selected,today),b=range(period,comparison,today);
+    const ongoing=(!a.future&&a.end===today)||(!b.future&&b.end===today);
+    let aligned=false;
+    if(mode==='matched'&&!a.future&&!b.future&&ongoing){
+      if(period==='month'){
+        const day=Math.min(Number(a.end.slice(8)),Number(b.end.slice(8)));
+        a.end=a.start.slice(0,7)+'-'+String(day).padStart(2,'0');
+        b.end=b.start.slice(0,7)+'-'+String(day).padStart(2,'0');
+      }else{
+        const suffix=[a.end.slice(5),b.end.slice(5)].sort()[0];
+        const month=Number(suffix.slice(0,2));
+        const day=Math.min(Number(suffix.slice(3)),date(Number(a.start.slice(0,4)),month,0).getUTCDate(),date(Number(b.start.slice(0,4)),month,0).getUTCDate());
+        const cut=String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+        a.end=a.start.slice(0,4)+'-'+cut;b.end=b.start.slice(0,4)+'-'+cut;
+      }
+      aligned=true;
+    }
+    return {selected:a,comparison:b,aligned,ongoing};
+  }
   function days(start,end){
     if(!validDate(start)||!validDate(end)||start>end)return [];
     const result=[];for(let t=Date.parse(start);t<=Date.parse(end);t+=86400000)result.push(iso(new Date(t)));return result;
@@ -63,7 +87,44 @@
     const months=[...new Set(ds.map(d=>d.slice(0,7)))];
     return months.map(m=>{const dates=ds.filter(d=>d.startsWith(m));return {label:new Date(m+'-01T12:00:00').toLocaleDateString('fi-FI',{month:'short'}),detail:m,...summarize(daily,workouts,dates[0],dates.at(-1)).metrics}});
   }
+  // Group data once, then include every intervening calendar period; empty
+  // periods remain empty rather than being silently dropped or filled as zero.
+  function historySeries(period,daily,workouts,today=localToday()){
+    const validRows=rows=>rows.filter(r=>r&&validDate(r.date)&&r.date<=today);
+    const ds=validRows(daily),ws=validRows(workouts);
+    let first=null,last=null;
+    for(const row of [...ds,...ws]){
+      if(first===null||row.date<first)first=row.date;
+      if(last===null||row.date>last)last=row.date;
+    }
+    if(first===null)return {first:null,last:null,periods:[],overall:null};
+    const grouped=new Map();
+    function add(row,kind){
+      const k=keyFor(period,row.date);
+      if(!grouped.has(k))grouped.set(k,{daily:[],workouts:[]});
+      grouped.get(k)[kind].push(row);
+    }
+    ds.forEach(row=>add(row,'daily'));ws.forEach(row=>add(row,'workouts'));
+    const periods=[],lastKey=keyFor(period,last);
+    let key=keyFor(period,first);
+    function withRecordedZero(s){
+      // A period with daily records but no exercise records has zero recorded
+      // exercises, not verified zero actual exercise. A wholly empty period is unknown.
+      if(s.recorded>0&&s.metrics.count.total===null){
+        s.metrics.count.total=0;s.metrics.durationMin.total=0;
+      }
+      return s;
+    }
+    while(key<=lastKey){
+      const r=range(period,key,today),g=grouped.get(key)||{daily:[],workouts:[]};
+      const s=withRecordedZero(summarize(g.daily,g.workouts,r.start,r.end));
+      periods.push({key,start:r.start,end:r.end,ongoing:r.end===today,hasRows:g.daily.length+g.workouts.length>0,metrics:s.metrics,recorded:s.recorded});
+      const [y,m=1]=key.split('-').map(Number);
+      key=keyFor(period,iso(period==='year'?date(y+1,0,1):date(y,m,1)));
+    }
+    return {first,last,periods,overall:withRecordedZero(summarize(ds,ws,first,last))};
+  }
   function change(current,previous){return current===null||previous===null?null:{absolute:current-previous,percent:previous===0?null:(current-previous)/previous*100}}
-  const api={validDate,number,localToday,fields,range,days,summarize,buckets,change};
+  const api={validDate,number,localToday,fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries};
   if(typeof module!=='undefined')module.exports=api;else root.PolarReports=api;
 })(typeof window!=='undefined'?window:globalThis);

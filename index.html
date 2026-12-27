@@ -40,6 +40,7 @@
       <button class="tab" data-tab="daily">Arkiliikunta</button>
       <button class="tab" data-tab="workouts">Harjoitukset</button>
       <button class="tab" data-tab="reports">Raportit</button>
+      <button class="tab" data-tab="history">Kehitys</button>
       <button class="tab" data-tab="data">Omat tiedot</button>
     </nav>
 
@@ -87,11 +88,32 @@
           <button type="button" class="report-period active" data-period="month" aria-pressed="true">Kuukausi</button>
           <button type="button" class="report-period" data-period="year" aria-pressed="false">Vuosi</button>
         </div>
-        <label for="reportDate">Ajanjakso</label><select id="reportDate"></select>
+        <div class="report-date-grid">
+          <div class="report-date-field"><label for="reportDate"><span class="compare-dot selected-dot"></span> Valittu ajanjakso</label><select id="reportDate"></select></div>
+          <div class="report-date-field"><label for="compareDate"><span class="compare-dot comparison-dot"></span> Vertailuajanjakso</label><select id="compareDate"></select></div>
+        </div>
+        <label class="compare-auto"><input type="checkbox" id="compareAuto" checked> Vertaa automaattisesti edelliseen jaksoon</label>
+        <label for="compareMode">Ajanjaksojen rajaus</label>
+        <select id="compareMode"><option value="matched">Kesken olevat: vastaava kalenteriaika</option><option value="available">Kaikki käytettävissä olevat päivät</option></select>
         <label for="reportSource">Tietolähde</label><select id="reportSource"><option value="local">Omat tuodut tiedot</option><option value="demo">Esimerkkidata (kuvitteellinen)</option></select>
         <p id="reportNotice" class="muted" role="status"></p>
       </article>
       <div id="reportContent" aria-live="polite"></div>
+    </section>
+
+    <section id="history" class="panel">
+      <div class="section-heading"><div><p class="eyebrow">PITKÄN AIKAVÄLIN KEHITYS</p><h2>Kaikki ajanjaksot</h2></div></div>
+      <article class="card report-controls">
+        <div class="report-switch" role="group" aria-label="Kehitysnäkymän ajanjaksot">
+          <button type="button" class="history-period active" data-history="year" aria-pressed="true">Kaikki vuodet</button>
+          <button type="button" class="history-period" data-history="month" aria-pressed="false">Kaikki kuukaudet</button>
+        </div>
+        <label for="historySource">Tietolähde</label><select id="historySource"><option value="local">Omat tuodut tiedot</option><option value="demo">Esimerkkidata (kuvitteellinen)</option></select>
+        <label for="historyMeasure">Askeleet, aktiivinen aika ja kalorit</label><select id="historyMeasure"><option value="total">Kokonaismäärät</option><option value="avg">Päiväkeskiarvot</option></select>
+        <label class="compare-auto"><input type="checkbox" id="historyWide"> Leveät, sivuttain vieritettävät kuvaajat</label>
+        <p id="historyNotice" class="muted" role="status"></p>
+      </article>
+      <div id="historyContent"></div>
     </section>
 
     <section id="data" class="panel">
@@ -116,7 +138,7 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.0 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.2 · Ei Polar-tuote</span></footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="reports.js"></script>
   <script src="app.js"></script>

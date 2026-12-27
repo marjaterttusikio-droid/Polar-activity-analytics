@@ -350,7 +350,7 @@
   }
   function mergeDaily(old,row,stats){
     if(!old)return row;const out={...old};
-    for(const k of ["steps","activeMinutes","totalCalories","activeCalories"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null){out[k]=row[k];if(k==="steps"&&["samples-validated","samples-month-checked"].includes(row.stepsMethod))out.stepsMethod=row.stepsMethod;}else if(old[k]!==row[k])stats.conflicts++}
+    for(const k of ["steps","activeMinutes","totalCalories","activeCalories"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null){out[k]=row[k];if(k==="steps"&&["samples-validated","samples-month-checked","samples-estimated"].includes(row.stepsMethod))out.stepsMethod=row.stepsMethod;}else if(old[k]!==row[k])stats.conflicts++}
     if(out.totalCalories!==undefined&&out.activeCalories!==undefined&&out.activeCalories>out.totalCalories){
       if(old.totalCalories===undefined||old.totalCalories===null){delete out.totalCalories;stats.conflicts++;}
       if(old.activeCalories===undefined||old.activeCalories===null){delete out.activeCalories;stats.conflicts++;}
@@ -439,32 +439,9 @@
     // Unverified candidate sums are separate from saveable daily records.
     if(activityOnly)result.sumProposals=[...sampleCandidates.values()]
       .filter(r=>r&&r.reference===null&&r.sum!==null&&daily.get(r.date)?.steps===undefined)
-      .map(r=>({date:r.date,steps:r.sum,source:"import",stepsMethod:"samples-month-checked"}));
+      .map(r=>({date:r.date,steps:r.sum,source:"import",stepsMethod:"samples-estimated"}));
     stats.coverage=Object.fromEntries(["steps","activeMinutes","totalCalories","activeCalories"].map(k=>[k,result.daily.filter(r=>r[k]!==undefined).length]));
     return result;
-  }
-  function monthlySumProposals(current,result,today){
-    const base=previewMerge(current,result).data;
-    const steps=new Map(base.daily.filter(r=>Number.isSafeInteger(r.steps)&&r.steps>=0).map(r=>[r.date,r.steps]));
-    const group=new Map();
-    for(const r of result.sumProposals||[]){
-      if(steps.has(r.date)||r.date>today)continue;
-      const key=r.date.slice(0,7);if(!group.has(key))group.set(key,[]);group.get(key).push(r);
-    }
-    const nowMonth=today.slice(0,7),out=[];
-    for(const [month,rows] of group){
-      const [y,m]=month.split("-").map(Number),expected=new Date(Date.UTC(y,m,0)).getUTCDate();
-      let total=0,days=0;
-      const candidates=new Map(rows.map(r=>[r.date,r.steps]));
-      for(let d=1;d<=expected;d++){
-        const key=month+"-"+String(d).padStart(2,"0");
-        if(key>today)continue;
-        const value=steps.get(key)??candidates.get(key);
-        if(value!==undefined){total+=value;days++}
-      }
-      out.push({month,total,days,expected,count:rows.length,eligible:month<nowMonth&&days===expected,rows});
-    }
-    return out.sort((a,b)=>a.month.localeCompare(b.month));
   }
   // Read-only schema inspection. Record only path shapes and per-file counts.
   // Never output field values, file names, identifiers, times or raw samples.
@@ -549,6 +526,6 @@
       missingError:missing.filter(d=>errorDates.has(d)&&!readDates.has(d)).length,missingUnknown:missing.filter(d=>!readDates.has(d)&&!errorDates.has(d)).length,
       shapes:Object.fromEntries(Object.entries(shapeGroups).map(([k,v])=>[k,rank(v)])),roots:Object.fromEntries(Object.entries(rootGroups).map(([k,v])=>[k,rank(v)]))};
   }
-  const api={scan,diagnose,monthlySumProposals,stepSeries,calibratedSamples,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
+  const api={scan,diagnose,stepSeries,calibratedSamples,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
   if(typeof module!=="undefined")module.exports=api;else root.PolarHistoryImport=api;
 })(typeof window!=="undefined"?window:globalThis);

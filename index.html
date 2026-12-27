@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.6.1 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.6.2 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -142,17 +142,21 @@
         <div id="polarPreview" hidden></div>
         <button id="polarCopyDiagnosis" class="secondary-btn" hidden>Kopioi tarkistustulos</button>
         <button id="polarSave" class="primary-btn" hidden disabled>Täydennä tiedot</button>
-        <div id="polarMonthCheck" class="report-option-fields polar-year-field" hidden>
-          <h4>Vahvista kuukausi Polar Flow'n avulla</h4>
-          <label for="polarVerifyMonth">Kuukausi</label>
-          <select id="polarVerifyMonth"></select>
-          <p id="polarMonthEstimate" class="muted"></p>
-          <label for="polarFlowTotal">Polar Flow'n todellinen kuukausisumma (askelta)</label>
-          <input id="polarFlowTotal" type="text" inputmode="numeric" autocomplete="off" placeholder="Kirjoita askelmäärä">
-          <button id="polarVerifySave" class="primary-btn" disabled>Vahvista ja täydennä kuukausi</button>
-          <p class="fineprint">Tallennus onnistuu vain, jos koko kuukauden laskettu summa vastaa tarkalleen antamaasi lukua. Aiemmat askelmäärät säilyvät.</p>
-        </div>
         <p class="fineprint">Pidä sovellus auki tuonnin ajan. Keskeytys ei poista aiempia tietoja.</p>
+      </article>
+      <article class="card">
+        <h3>Korjaa kuukauden askelmäärä (valinnainen)</h3>
+        <p class="muted">Voit syöttää Polar Flow'n verkkopalvelussa näkyvän kokonaisaskelmäärän. Sitä käytetään raporteissa ja kehityskuvaajissa, mutta ei muuteta päivittäisiä askelmääriä.</p>
+        <div class="report-option-fields polar-year-field" id="flowMonthForm">
+          <label for="flowMonth">Kuukausi</label>
+          <input id="flowMonth" type="month" min="1980-01">
+          <p id="flowMonthInfo" class="muted" aria-live="polite"></p>
+          <label for="flowSteps">Polar Flow'n kuukausisumma (askelta)</label>
+          <input id="flowSteps" type="text" inputmode="numeric" autocomplete="off" placeholder="Kirjoita askelmäärä">
+          <button id="flowSave" class="primary-btn" disabled>Tallenna kuukausisumma</button>
+          <button id="flowRemove" class="secondary-btn" hidden>Poista kuukausikorjaus</button>
+          <p class="fineprint">Vain päättyneet kuukaudet. Korjauksen voi myöhemmin poistaa.</p>
+        </div>
       </article>
       <article class="card coverage-card">
         <h3>Puuttuvat askelmittaukset</h3>
@@ -180,7 +184,7 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.6.1 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.6.2 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="reports.js"></script>

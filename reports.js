@@ -61,7 +61,19 @@
     if(!validDate(start)||!validDate(end)||start>end)return [];
     const result=[];for(let t=Date.parse(start);t<=Date.parse(end);t+=86400000)result.push(iso(new Date(t)));return result;
   }
-  function summarize(daily,workouts,start,end){
+  const estimatedStep=r=>r?.stepsMethod==="samples-estimated";
+  // A Flow total is a separate, manually supplied calendar-month aggregate.
+  // Never synthesize daily values from it. Future/incomplete months are excluded.
+  function monthlyCorrections(settings,today=localToday()){
+    const out=new Map();
+    for(const s of Array.isArray(settings)?settings:[]){
+      const m=typeof s?.key==="string"&&/^flow-month-(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(s.key);
+      if(!m||m[1]<"1980-01"||m[1]>=today.slice(0,7)||!Number.isSafeInteger(s.steps)||s.steps<0||s.steps>7750000)continue;
+      out.set(m[1],{month:m[1],steps:s.steps});
+    }
+    return [...out.values()].sort((a,b)=>a.month.localeCompare(b.month));
+  }
+  function summarize(daily,workouts,start,end,corrections=[]){
     const dates=days(start,end), keys=new Set(dates);
     const d=new Map(daily.filter(x=>keys.has(x.date)).map(x=>[x.date,x]));
     const w=workouts.filter(x=>keys.has(x.date));
@@ -71,6 +83,21 @@
       const total=values.length?values.reduce((a,b)=>a+b,0):null;
       metrics[f.key]={total,avg:total===null?null:total/values.length,n:values.length,expected:dates.length};
     }
+    const step=metrics.steps,overrides=new Map();
+    for(const c of corrections){
+      if(!c||!/^\d{4}-(0[1-9]|1[0-2])$/.test(c.month)||!Number.isSafeInteger(c.steps)||c.steps<0||c.steps>7750000)continue;
+      const r=range("month",c.month,"9999-12-31");
+      if(r.start>=start&&r.fullEnd<=end)overrides.set(c.month,{steps:c.steps,days:days(r.start,r.fullEnd).length});
+    }
+    let sum=0,covered=0,estimated=0,estimatedDays=0;
+    for(const k of dates){
+      const row=d.get(k),v=number(row?.steps);
+      if(v!==null&&estimatedStep(row))estimatedDays++;
+      if(overrides.has(k.slice(0,7))||v===null)continue;
+      sum+=v;covered++;if(estimatedStep(row))estimated++;
+    }
+    for(const o of overrides.values()){sum+=o.steps;covered+=o.days}
+    Object.assign(step,{total:covered?sum:null,avg:covered?sum/covered:null,coverageN:covered,estimated,estimatedDays,correctedMonths:overrides.size});
     const durations=w.map(x=>number(x.durationMin)).filter(x=>x!==null);
     // Zero means zero recorded sessions in a period containing data; truly empty days remain unknown.
     metrics.count={total:w.length?w.length:d.size?0:null,n:w.length,expected:null};
@@ -91,13 +118,19 @@
   }
   // Group data once, then include every intervening calendar period; empty
   // periods remain empty rather than being silently dropped or filled as zero.
-  function historySeries(period,daily,workouts,today=localToday()){
+  function historySeries(period,daily,workouts,today=localToday(),corrections=[]){
     const validRows=rows=>rows.filter(r=>r&&validDate(r.date)&&r.date<=today);
     const ds=validRows(daily),ws=validRows(workouts);
     let first=null,last=null;
     for(const row of [...ds,...ws]){
       if(first===null||row.date<first)first=row.date;
       if(last===null||row.date>last)last=row.date;
+    }
+    for(const c of corrections){
+      if(!c||!/^\d{4}-(0[1-9]|1[0-2])$/.test(c.month)||c.month>=today.slice(0,7))continue;
+      const r=range("month",c.month,today);
+      if(first===null||r.start<first)first=r.start;
+      if(last===null||r.end>last)last=r.end;
     }
     if(first===null)return {first:null,last:null,periods:[],overall:null};
     const grouped=new Map();
@@ -111,12 +144,12 @@
     let key=keyFor(period,first);
     while(key<=lastKey){
       const r=range(period,key,today),g=grouped.get(key)||{daily:[],workouts:[]};
-      const s=summarize(g.daily,g.workouts,r.start,r.end);
-      periods.push({key,start:r.start,end:r.end,ongoing:r.end===today,hasRows:g.daily.length+g.workouts.length>0,metrics:s.metrics,recorded:s.recorded});
+      const s=summarize(g.daily,g.workouts,r.start,r.end,corrections);
+      periods.push({key,start:r.start,end:r.end,ongoing:r.end===today,hasRows:g.daily.length+g.workouts.length>0||s.metrics.steps.correctedMonths>0,metrics:s.metrics,recorded:s.recorded});
       const [y,m=1]=key.split('-').map(Number);
       key=keyFor(period,iso(period==='year'?date(y+1,0,1):date(y,m,1)));
     }
-    return {first,last,periods,overall:summarize(ds,ws,first,last)};
+    return {first,last,periods,overall:summarize(ds,ws,first,last,corrections)};
   }
   // Coverage is measured per civil calendar day, including explicitly recorded zero steps.
   // The estimate starts with the first known local record and ends today.
@@ -127,16 +160,17 @@
     if(!records.length)return {first:null,last:null,months:[]};
     const first=records.reduce((min,r)=>r.date<min?r.date:min,today);
     const measured=new Set(daily.filter(r=>validRow(r)&&number(r.steps)!==null).map(r=>r.date));
+    const estimated=new Set(daily.filter(r=>validRow(r)&&number(r.steps)!==null&&estimatedStep(r)).map(r=>r.date));
     const groups=new Map();
     for(const d of days(first,today)){
       const key=d.slice(0,7);
-      if(!groups.has(key))groups.set(key,{key,start:d,end:d,expected:0,measured:0,missing:0});
+      if(!groups.has(key))groups.set(key,{key,start:d,end:d,expected:0,measured:0,missing:0,estimated:0});
       const g=groups.get(key);g.end=d;g.expected++;
-      if(measured.has(d))g.measured++;else g.missing++;
+      if(measured.has(d))g.measured++;else g.missing++;if(estimated.has(d))g.estimated++;
     }
     return {first,last:today,months:[...groups.values()].reverse()};
   }
   function change(current,previous){return current===null||previous===null?null:{absolute:current-previous,percent:previous===0?null:(current-previous)/previous*100}}
-  const api={validDate,number,localToday,fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
+  const api={validDate,number,monthlyCorrections,estimatedStep,localToday,fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
   if(typeof module!=='undefined')module.exports=api;else root.PolarReports=api;
 })(typeof window!=='undefined'?window:globalThis);

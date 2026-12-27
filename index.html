@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.5 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.5.2 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -60,7 +60,6 @@
 
     <nav class="tabs" aria-label="Päänavigaatio">
       <button class="tab active" data-tab="home">Yhteenveto</button>
-      <button class="tab" data-tab="daily">Arkiliikunta</button>
       <button class="tab" data-tab="workouts">Harjoitukset</button>
       <button class="tab" data-tab="reports">Raportit</button>
       <button class="tab" data-tab="history">Kehitys</button>
@@ -68,34 +67,31 @@
     </nav>
 
     <section id="home" class="panel active">
-      <div class="section-heading"><div><p class="eyebrow" id="homeDate">VIIMEISIN TALLENNETTU PÄIVÄ</p><h2>Aktiivisuuden yhteenveto</h2></div><span class="chip" id="sourceChip">Ei tietoja</span></div>
+      <div class="section-heading"><div><p class="eyebrow" id="homeDate">TÄNÄÄN</p><h2>Aktiivisuuden yhteenveto</h2></div><span class="chip" id="sourceChip">Ei tietoja</span></div>
+      <div class="day-navigation">
+        <div class="day-nav-row" role="group" aria-label="Valitse yhteenvedon päivä">
+          <button type="button" class="day-arrow" id="dayPrev" aria-label="Edellinen päivä">‹</button>
+          <input type="date" id="dayPicker" aria-label="Valitse päivämäärä">
+          <button type="button" class="day-arrow" id="dayNext" aria-label="Seuraava päivä">›</button>
+          <button type="button" class="day-today" id="dayToday">Tänään</button>
+        </div>
+        <p class="fineprint day-swipe-hint">Pyyhkäise oikealle: edellinen päivä · vasemmalle: seuraava päivä.</p>
+        <p id="dayStatus" class="muted" role="status" aria-live="polite"></p>
+      </div>
+      <div id="daySwipeArea">
       <div class="metric-grid">
         <article class="metric-card"><span>Askeleet</span><strong id="stepsValue">—</strong><small id="stepsGoal">—</small><div class="progress"><i id="stepsProgress" style="width:0%"></i></div></article>
-        <article class="metric-card"><span>Aktiiviset minuutit</span><strong id="minutesValue">—</strong><small>Mittarista saatu aktiivinen aika</small></article>
-        <article class="metric-card"><span>Harjoitukset</span><strong id="workoutValue">—</strong><small>Kirjattuna kyseiselle päivälle</small></article>
-        <article class="metric-card"><span>Liikkumisen energia</span><strong id="caloriesValue">—</strong><small>Aktiiviset kalorit, jos saatavilla</small></article>
+        <article class="metric-card"><span>Harjoitukset</span><strong id="workoutValue">—</strong><small id="dayWorkoutNote">Kirjatut harjoitukset</small></article>
       </div>
       <article class="card">
-        <div class="card-title"><div><p class="eyebrow">VIIKON KEHITYS</p><h3>Askeleet päivittäin</h3></div><span class="unit">askelta</span></div>
+        <div class="card-title"><div><p class="eyebrow" id="weekRange">7 PÄIVÄÄ</p><h3>Askeleet päivittäin</h3></div><span class="unit">askelta</span></div>
         <div id="weeklyChart" class="bar-chart" role="img" aria-label="Viikon askelmäärät"></div>
-        <div class="chart-legend"><span><i class="legend-dot"></i> Askeleet</span><span class="muted">Tavoite 10 000 / päivä</span></div>
+        <div class="chart-legend"><span><i class="legend-dot"></i> Askeleet</span><span class="muted">— = ei tietoa</span></div>
       </article>
       <article class="card insight">
-        <span class="insight-icon">✦</span><div><strong>Oma aktiivisuushavainto</strong><p id="insightText">Tällä viikolla aktiivisuutta on kertynyt tasaisesti. Lisää omat Polar-tietosi, niin havainnot perustuvat mittauksiisi.</p></div>
+        <span class="insight-icon">✦</span><div><strong>Oma aktiivisuushavainto</strong><p id="insightText">Askelkeskiarvo lasketaan vain mitatuilta päiviltä.</p></div>
       </article>
-    </section>
-
-    <section id="daily" class="panel">
-      <div class="section-heading"><div><p class="eyebrow">ARKILIIKUNTA</p><h2>Päivän aktiivisuus</h2></div></div>
-      <article class="card">
-        <div class="card-title"><div><h3>Aktiivisuus tunneittain</h3><p class="muted" id="hoursNote">Havainnollistava esimerkki</p></div></div>
-        <div id="hourChart" class="hour-chart"></div>
-      </article>
-      <div class="metric-grid">
-        <article class="metric-card"><span>Paikallaanolo</span><strong id="idleValue">—</strong><small id="idleNote">Ei mittausta</small></article>
-        <article class="metric-card"><span>Aktiiviset jaksot</span><strong id="boutsValue">—</strong><small id="boutsNote">Ei mittausta</small></article>
       </div>
-      <article class="card"><h3>Mitä arkiliikunnasta tutkitaan?</h3><ul class="feature-list"><li>Askeleet ja aktiivisuus päivän aikana</li><li>Paikallaanolojaksojen pituus</li><li>Aktiivisuuden jakautuminen kellonaikojen mukaan</li><li>Työpäivien ja vapaapäivien erot, kun päivätyypit lisätään</li></ul></article>
     </section>
 
     <section id="workouts" class="panel">
@@ -132,7 +128,7 @@
           <button type="button" class="history-period" data-history="month" aria-pressed="false">Kaikki kuukaudet</button>
         </div>
         <label for="historySource">Tietolähde</label><select id="historySource"><option value="local">Omat tuodut tiedot</option><option value="demo">Esimerkkidata (kuvitteellinen)</option></select>
-        <label for="historyMeasure">Askeleet, aktiivinen aika ja kalorit</label><select id="historyMeasure"><option value="total">Kokonaismäärät</option><option value="avg">Päiväkeskiarvot</option></select>
+        <label for="historyMeasure">Askelmäärät</label><select id="historyMeasure"><option value="total">Kokonaismäärät</option><option value="avg">Päiväkeskiarvot</option></select>
         <label class="compare-auto"><input type="checkbox" id="historyWide"> Leveät, sivuttain vieritettävät kuvaajat</label>
         <p id="historyNotice" class="muted" role="status"></p>
       </article>
@@ -149,13 +145,14 @@
         <p id="polarFileInfo" class="muted">Ei valittua tiedostoa</p>
         <div class="polar-actions">
           <button id="polarScan" class="secondary-btn" disabled>Lue Polar-tiedot</button>
+          <button id="polarRepairSports" class="secondary-btn" disabled>Korjaa harjoitusten lajit</button>
           <button id="polarCancel" class="text-btn" hidden>Keskeytä</button>
         </div>
         <progress id="polarProgress" hidden max="1" value="0" aria-label="Polar-tuonnin eteneminen"></progress>
         <p id="polarProgressText" class="muted" role="status" aria-live="polite"></p>
         <div id="polarPreview" hidden></div>
         <button id="polarSave" class="primary-btn" hidden disabled>Täydennä tiedot</button>
-        <p class="fineprint">Pidä sovellus auki tarkistuksen ajan; käyttämättömyyslukitus toimii edelleen. Jos tuonti keskeytyy ennen tallennusta, vanhat tiedot säilyvät. Polarin vientipaketista voi puuttua laskettu aktiivinen aika ja kalorikulutus. Puuttuva tieto ei ole nolla.</p>
+        <p class="fineprint">Pidä sovellus auki tarkistuksen ajan; käyttämättömyyslukitus toimii edelleen. Jos tuonti keskeytyy ennen tallennusta, vanhat tiedot säilyvät.</p>
       </article>
       <article class="card">
         <h3>Tuo omia tietoja</h3>
@@ -184,7 +181,7 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.5 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.5.2 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="reports.js"></script>

@@ -6,7 +6,7 @@
   const localToday = ()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
   const validDate = s=>typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s+'T00:00:00Z')) && iso(new Date(s+'T00:00:00Z'))===s;
   const number=v=>typeof v==='number' && Number.isFinite(v) && v>=0?v:null;
-  const fields=[
+  const allFields=[
     {key:'steps',label:'Askeleet',unit:'askelta',avg:true,chart:'bar'},
     {key:'activeMinutes',label:'Aktiivinen aika',unit:'min',avg:true,chart:'line'},
     {key:'totalCalories',label:'Kokonaiskalorit',unit:'kcal',avg:true,chart:'line'},
@@ -14,6 +14,7 @@
     {key:'count',label:'Kirjatut harjoitukset',unit:'kpl',avg:false,chart:'bar'},
     {key:'durationMin',label:'Harjoitusten kesto',unit:'min',avg:false,chart:'bar'}
   ];
+  const fields=allFields.filter(f=>["steps","count","durationMin"].includes(f.key));
   function range(period,key,today=localToday()){
     const [y,m=1]=key.split('-').map(Number);
     const start=date(y,period==='year'?0:m-1,1);
@@ -65,7 +66,7 @@
     const d=new Map(daily.filter(x=>keys.has(x.date)).map(x=>[x.date,x]));
     const w=workouts.filter(x=>keys.has(x.date));
     const metrics={};
-    for(const f of fields.slice(0,4)){
+    for(const f of allFields.filter(f=>f.avg)){
       const values=dates.map(k=>number(d.get(k)?.[f.key])).filter(x=>x!==null);
       const total=values.length?values.reduce((a,b)=>a+b,0):null;
       metrics[f.key]={total,avg:total===null?null:total/values.length,n:values.length,expected:dates.length};

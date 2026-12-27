@@ -39,16 +39,17 @@
       <button class="tab active" data-tab="home">Yhteenveto</button>
       <button class="tab" data-tab="daily">Arkiliikunta</button>
       <button class="tab" data-tab="workouts">Harjoitukset</button>
+      <button class="tab" data-tab="reports">Raportit</button>
       <button class="tab" data-tab="data">Omat tiedot</button>
     </nav>
 
     <section id="home" class="panel active">
-      <div class="section-heading"><div><p class="eyebrow">TÄNÄÄN</p><h2>Aktiivisuuden yhteenveto</h2></div><span class="chip">Esimerkkidata</span></div>
+      <div class="section-heading"><div><p class="eyebrow" id="homeDate">VIIMEISIN TALLENNETTU PÄIVÄ</p><h2>Aktiivisuuden yhteenveto</h2></div><span class="chip" id="sourceChip">Ei tietoja</span></div>
       <div class="metric-grid">
-        <article class="metric-card"><span>Askeleet</span><strong id="stepsValue">8 420</strong><small id="stepsGoal">84 % tavoitteesta</small><div class="progress"><i id="stepsProgress" style="width:84%"></i></div></article>
-        <article class="metric-card"><span>Aktiiviset minuutit</span><strong id="minutesValue">96 min</strong><small>Kevyt + reipas aktiivisuus</small><div class="progress"><i style="width:64%"></i></div></article>
-        <article class="metric-card"><span>Harjoitukset</span><strong id="workoutValue">1</strong><small>Tänään kirjattuna</small></article>
-        <article class="metric-card"><span>Liikkumisen energia</span><strong id="caloriesValue">412 kcal</strong><small>Esimerkkiluku</small></article>
+        <article class="metric-card"><span>Askeleet</span><strong id="stepsValue">—</strong><small id="stepsGoal">—</small><div class="progress"><i id="stepsProgress" style="width:0%"></i></div></article>
+        <article class="metric-card"><span>Aktiiviset minuutit</span><strong id="minutesValue">—</strong><small>Mittarista saatu aktiivinen aika</small></article>
+        <article class="metric-card"><span>Harjoitukset</span><strong id="workoutValue">—</strong><small>Kirjattuna kyseiselle päivälle</small></article>
+        <article class="metric-card"><span>Liikkumisen energia</span><strong id="caloriesValue">—</strong><small>Aktiiviset kalorit, jos saatavilla</small></article>
       </div>
       <article class="card">
         <div class="card-title"><div><p class="eyebrow">VIIKON KEHITYS</p><h3>Askeleet päivittäin</h3></div><span class="unit">askelta</span></div>
@@ -63,12 +64,12 @@
     <section id="daily" class="panel">
       <div class="section-heading"><div><p class="eyebrow">ARKILIIKUNTA</p><h2>Päivän aktiivisuus</h2></div></div>
       <article class="card">
-        <div class="card-title"><div><h3>Aktiivisuus tunneittain</h3><p class="muted">Havainnollistava esimerkki</p></div></div>
+        <div class="card-title"><div><h3>Aktiivisuus tunneittain</h3><p class="muted" id="hoursNote">Havainnollistava esimerkki</p></div></div>
         <div id="hourChart" class="hour-chart"></div>
       </article>
       <div class="metric-grid">
-        <article class="metric-card"><span>Paikallaanolo</span><strong>7 h 40 min</strong><small>Esimerkkidata</small></article>
-        <article class="metric-card"><span>Aktiiviset jaksot</span><strong>12</strong><small>Vähintään 10 min</small></article>
+        <article class="metric-card"><span>Paikallaanolo</span><strong id="idleValue">—</strong><small id="idleNote">Ei mittausta</small></article>
+        <article class="metric-card"><span>Aktiiviset jaksot</span><strong id="boutsValue">—</strong><small id="boutsNote">Ei mittausta</small></article>
       </div>
       <article class="card"><h3>Mitä arkiliikunnasta tutkitaan?</h3><ul class="feature-list"><li>Askeleet ja aktiivisuus päivän aikana</li><li>Paikallaanolojaksojen pituus</li><li>Aktiivisuuden jakautuminen kellonaikojen mukaan</li><li>Työpäivien ja vapaapäivien erot, kun päivätyypit lisätään</li></ul></article>
     </section>
@@ -79,21 +80,35 @@
       <article class="card"><h3>Harjoituksista analysoidaan</h3><ul class="feature-list"><li>Kesto, laji ja matka</li><li>Keskisyke ja maksimisyke</li><li>Sykealueilla vietetty aika, jos mittausdata sisältää sen</li><li>Harjoitusten viikko- ja kuukausivertailu</li></ul></article>
     </section>
 
+    <section id="reports" class="panel">
+      <div class="section-heading"><div><p class="eyebrow">AKTIIVISUUDEN KEHITYS</p><h2>Raportit</h2></div></div>
+      <article class="card report-controls">
+        <div class="report-switch" role="group" aria-label="Raportin ajanjakso">
+          <button type="button" class="report-period active" data-period="month" aria-pressed="true">Kuukausi</button>
+          <button type="button" class="report-period" data-period="year" aria-pressed="false">Vuosi</button>
+        </div>
+        <label for="reportDate">Ajanjakso</label><select id="reportDate"></select>
+        <label for="reportSource">Tietolähde</label><select id="reportSource"><option value="local">Omat tuodut tiedot</option><option value="demo">Esimerkkidata (kuvitteellinen)</option></select>
+        <p id="reportNotice" class="muted" role="status"></p>
+      </article>
+      <div id="reportContent" aria-live="polite"></div>
+    </section>
+
     <section id="data" class="panel">
       <div class="section-heading"><div><p class="eyebrow">TIETOJEN HALLINTA</p><h2>Omat tiedot</h2></div></div>
       <article class="card storage-card"><div class="storage-icon">▣</div><div><strong>Tallennus tässä puhelimessa</strong><p class="muted">Tiedot tallennetaan tämän selaimen paikalliseen tietokantaan. Niitä ei lähetetä analysoitavaksi pilveen.</p><span id="dbStatus" class="chip green">Paikallinen tietokanta alustetaan…</span></div></article>
       <article class="card">
         <h3>Tuo omia tietoja</h3>
-        <p class="muted">Voit myöhemmin tuoda sovellukseen JSON-muotoisen varmuuskopion. Polar Flow -tuonti lisätään erikseen.</p>
+        <p class="muted">Voit tuoda sovelluksen JSON-muotoisen varmuuskopion. Polar Flow -tuonti lisätään erikseen.</p>
         <label class="file-btn">Valitse JSON-tiedosto<input id="importFile" type="file" accept=".json,application/json"></label>
       </article>
       <article class="card">
         <h3>Varmuuskopio</h3>
-        <p class="muted">Lataa sovelluksen tietokanta JSON-tiedostona. Säilytä tiedosto turvallisessa paikassa.</p>
+        <p class="muted">Lataa sovelluksen tietokanta salaamattomana JSON-tiedostona. Säilytä tiedosto vain turvallisessa paikassa; älä lataa sitä GitHubiin.</p>
         <button id="exportBtn" class="secondary-btn">Vie omat tiedot</button>
       </article>
       <article class="card danger-zone">
-        <h3>Tyhjennä esimerkkitiedot</h3>
+        <h3>Tyhjennä paikalliset tiedot</h3>
         <p class="muted">Tämä poistaa tämän sovelluksen paikalliset harjoitus- ja aktiivisuustiedot tältä selaimelta.</p>
         <button id="clearBtn" class="text-btn">Tyhjennä paikalliset tiedot</button>
       </article>
@@ -101,8 +116,9 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Ensimmäinen prototyyppi · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.0 · Ei Polar-tuote</span></footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="reports.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

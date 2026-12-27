@@ -186,3 +186,4 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 #v4Day .metric-grid, #v4Week .metric-grid {margin-top:12px}
 #v4Day .metric-card, #v4Week .metric-card {min-width:0;overflow-wrap:anywhere}
+.v4-import-result{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #d6e0e5;border-radius:12px;margin:12px 0;font-size:.88rem;line-height:1.55}

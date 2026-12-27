@@ -1,5 +1,5 @@
 /* Local V4 analysis. No network calls, no raw sample persistence.
- * Minute MET values are treated as estimates for the observed minute only. */
+ * MET sample values are treated as estimates for the observed bucket only. */
 (function(root){
   "use strict";
   const FORMAT="polar-activity-v4-samples-1", DAY=86400000;
@@ -18,11 +18,8 @@
       if(!Array.isArray(device)||device.length>200)throw Error("V4-mittaussarjan rakenne ei kelpaa.");
       for(const row of device){
         const s=row?.[kind];if(!s)continue;
-        const start=clock(s.startTime),interval=s.interval;
+        const start=clock(s.startTime),interval=typeof s.interval==="string"&&/^\d+$/.test(s.interval)?Number(s.interval):s.interval;
         if(start===null||!Number.isSafeInteger(interval)||interval<1||interval>DAY||!Array.isArray(s.values)||s.values.length>86400)continue;
-        // Only one-minute MET buckets: no guessing how accumulated longer
-        // bucket values should be converted to instantaneous MET.
-        if(kind==="met"&&interval!==60000)continue;
         for(let i=0;i<s.values.length;i++){
           const a=start+i*interval,b=a+interval;if(a<0||b>DAY)continue;
           const n=num(s.values[i],kind==="met"?50:250000);
@@ -53,12 +50,15 @@
     }
     const met=buckets(day,"met");
     if(met.length){
-      let metSum=0,netMetSum=0,lightMin=0,moderateMin=0,vigorousMin=0;
+      let metMinutes=0,metSum=0,netMetSum=0,lightMin=0,moderateMin=0,vigorousMin=0;
       for(const x of met){
-        metSum+=x.n;netMetSum+=Math.max(0,x.n-1);
-        if(x.n>=6)vigorousMin++;else if(x.n>=3)moderateMin++;else if(x.n>1.5)lightMin++;
+        const minutes=(x.b-x.a)/60000;
+        metMinutes+=minutes;metSum+=x.n*minutes;netMetSum+=Math.max(0,x.n-1)*minutes;
+        if(x.n>=6)vigorousMin+=minutes;else if(x.n>=3)moderateMin+=minutes;else if(x.n>1.5)lightMin+=minutes;
       }
-      Object.assign(out,{metMinutes:met.length,metSum,netMetSum,lightMin,moderateMin,vigorousMin});
+      // Floating-point round-off must not invalidate an otherwise complete day.
+      const round=n=>Math.round(n*1e8)/1e8;
+      Object.assign(out,{metMinutes:round(Math.min(1440,metMinutes)),metSum:round(metSum),netMetSum:round(netMetSum),lightMin:round(lightMin),moderateMin:round(moderateMin),vigorousMin:round(vigorousMin)});
     }
     return Object.keys(out).length?out:null;
   }
@@ -66,23 +66,41 @@
     if(!s||typeof s!=="object")return null;
     const out={};
     if(Number.isSafeInteger(s.steps)&&num(s.steps,250000)!==null&&num(s.stepMinutes,1440)>0)Object.assign(out,{steps:s.steps,stepMinutes:s.stepMinutes});
-    if(Number.isSafeInteger(s.metMinutes)&&s.metMinutes>0&&s.metMinutes<=1440&&
-       num(s.metSum,s.metMinutes*50)>0&&num(s.netMetSum,s.metSum)!==null&&
-       [s.lightMin,s.moderateMin,s.vigorousMin].every(n=>Number.isSafeInteger(n)&&n>=0)&&
-       s.lightMin+s.moderateMin+s.vigorousMin<=s.metMinutes){
+    if(num(s.metMinutes,1440)>0&&
+       num(s.metSum,s.metMinutes*50+1e-6)>0&&num(s.netMetSum,s.metSum+1e-6)!==null&&
+       [s.lightMin,s.moderateMin,s.vigorousMin].every(n=>num(n,1440)!==null)&&
+       s.lightMin+s.moderateMin+s.vigorousMin<=s.metMinutes+1e-6){
       for(const k of ["metMinutes","metSum","netMetSum","lightMin","moderateMin","vigorousMin"])out[k]=s[k];
     }
     return Object.keys(out).length?out:null;
   }
   function parse(data,today=new Date().toISOString().slice(0,10)){
     if(data?.format!==FORMAT||typeof data.month!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(data.month)||!Array.isArray(data.days)||data.days.length>31)throw Error("Valitse V4-yhteystyökalun lataama JSON.");
-    const seen=new Set(),rows=[];
+    const seen=new Set(),rows=[],stats={days:data.days.length,rawSteps:0,rawMet:0,rawClasses:0,steps:0,met:0,metMinutes:0,intervals:[],metNonpositiveDays:0,metUnusableDays:0};
+    const intervals=new Set();
     for(const day of data.days){
       if(!validDate(day?.date)||!day.date.startsWith(data.month+"-")||day.date>today||seen.has(day.date))throw Error("V4-tiedostossa on virheellinen tai toistuva päivä.");
       seen.add(day.date);
-      const summary=sanitize(summarizeDay(day));if(summary)rows.push({date:day.date,v4:summary});
+      const groups=Array.isArray(day.devices)?day.devices:[];
+      const series=groups.filter(Array.isArray).flat();
+      const rawMet=series.filter(s=>Array.isArray(s?.met?.values)&&s.met.values.length);
+      if(series.some(s=>Array.isArray(s?.steps?.values)&&s.steps.values.length))stats.rawSteps++;
+      if(series.some(s=>Array.isArray(s?.classes)&&s.classes.length))stats.rawClasses++;
+      if(rawMet.length){
+        stats.rawMet++;
+        for(const s of rawMet){const i=Number(s.met.interval);if(Number.isSafeInteger(i)&&i>0&&i<=DAY)intervals.add(i)}
+        if(!rawMet.some(s=>s.met.values.some(v=>typeof v==="number"&&v>0)))stats.metNonpositiveDays++;
+      }
+      const summary=sanitize(summarizeDay(day));
+      if(summary){
+        if(summary.stepMinutes>0)stats.steps++;
+        if(summary.metMinutes>0){stats.met++;stats.metMinutes+=summary.metMinutes}
+        rows.push({date:day.date,v4:summary});
+      }
+      if(rawMet.length&&!summary?.metMinutes)stats.metUnusableDays++;
     }
-    return {month:data.month,rows,requested:Number.isInteger(data.expectedDays)&&data.expectedDays>=1&&data.expectedDays<=31?data.expectedDays:null};
+    stats.intervals=[...intervals].sort((a,b)=>a-b).slice(0,20);
+    return {month:data.month,rows,stats,requested:Number.isInteger(data.expectedDays)&&data.expectedDays>=1&&data.expectedDays<=31?data.expectedDays:null};
   }
   function mergedSummary(old,incoming){
     const a=sanitize(old)||{},b=sanitize(incoming)||{},out={...a};
@@ -112,6 +130,17 @@
     if(weight(kg)!==null){out.v4TotalKcal=v.metSum*kg/60;out.v4ActiveKcal=v.netMetSum*kg/60}
     return out;
   }
-  const api={FORMAT,parse,sanitize,merge,derive,refWeight,weight,summarizeDay};
+  function coverage(daily){
+    const months=new Map();
+    for(const row of daily){
+      const v=sanitize(row.v4);if(!v||!validDate(row.date))continue;
+      const key=row.date.slice(0,7),m=months.get(key)||{key,steps:0,met:0,metMinutes:0};
+      if(v.stepMinutes>0)m.steps++;
+      if(v.metMinutes>0){m.met++;m.metMinutes+=v.metMinutes}
+      months.set(key,m);
+    }
+    return [...months.values()].sort((a,b)=>b.key.localeCompare(a.key));
+  }
+  const api={FORMAT,parse,sanitize,merge,derive,refWeight,weight,summarizeDay,coverage};
   if(typeof module!=="undefined")module.exports=api;else root.PolarV4=api;
 })(typeof window!=="undefined"?window:globalThis);

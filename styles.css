@@ -165,3 +165,21 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 
 #flowMonthForm input{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font-size:16px}
+
+.week-metrics{margin:12px 0 0}.week-metrics .metric-card{box-shadow:none;padding:12px;min-height:100px}
+.hr-settings summary{font-weight:700;cursor:pointer}
+.hr-limits{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.hr-limits label{display:grid;gap:5px;font-size:13px;font-weight:600}
+.hr-limits input{width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:16px}
+.workout-detail{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.workout-detail>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:13px}
+.workout-detail>summary::-webkit-details-marker{display:none}
+.workout-detail>summary:after{content:"＋";color:var(--muted);font-size:18px}
+.workout-detail[open]>summary:after{content:"−"}
+.workout-detail>summary strong,.workout-detail>summary small{display:block}
+.workout-detail>summary small{font-size:12px;color:var(--muted);margin-top:4px}
+.workout-detail-body{border-top:1px solid var(--line);padding:12px}
+.hr-zone-row{display:grid;grid-template-columns:1fr auto;gap:4px;margin:10px 0;font-size:13px}
+.hr-zone-bar{grid-column:1/-1;background:#e8edf1;border-radius:4px;height:7px;overflow:hidden}
+.hr-zone-bar span{display:block;height:100%}
+.history-chart-scroll{direction:ltr}

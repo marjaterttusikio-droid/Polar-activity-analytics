@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.6.2 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.6.3 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -66,6 +66,14 @@
         <article class="metric-card"><span>Askeleet</span><strong id="stepsValue">—</strong><small id="stepsNote"></small></article>
         <article class="metric-card"><span>Harjoitukset</span><strong id="workoutValue">—</strong><small id="dayWorkoutNote">Kirjatut harjoitukset</small></article>
       </div>
+      <article class="card week-summary">
+        <h3 id="weekSummaryHeading">Viimeiset 7 päivää</h3>
+        <p id="weekSummaryRange" class="muted"></p>
+        <div class="metric-grid week-metrics">
+          <div class="metric-card"><span>Askeleet yhteensä</span><strong id="weekStepsValue">—</strong><small id="weekStepsNote"></small></div>
+          <div class="metric-card"><span>Harjoitukset</span><strong id="weekWorkoutValue">—</strong><small id="weekWorkoutNote"></small></div>
+        </div>
+      </article>
       <article class="card">
         <div class="card-title"><div><p class="eyebrow" id="weekRange">7 PÄIVÄÄ</p><h3>Askeleet päivittäin</h3></div><span class="unit">askelta</span></div>
         <div id="weeklyChart" class="weekly-step-chart" role="img" aria-label="Viikon askelmäärät"></div>
@@ -76,6 +84,21 @@
 
     <section id="workouts" class="panel">
       <div class="section-heading"><div><h2>Harjoitushistoria</h2></div></div>
+      <details class="card hr-settings">
+        <summary>Sykealueiden rajat</summary>
+        <p class="muted">Aseta omat rajat lyönteinä minuutissa. Sykesarjasta lasketaan ajat uudelleen. Jos vain Polar-alueet löytyvät, näytetään alkuperäiset rajat.</p>
+        <div class="hr-limits">
+          <label>Alue 1 alkaa <input id="hrLimit0" type="number" min="20" max="250" inputmode="numeric"></label>
+          <label>Alue 2 alkaa <input id="hrLimit1" type="number" min="20" max="250" inputmode="numeric"></label>
+          <label>Alue 3 alkaa <input id="hrLimit2" type="number" min="20" max="250" inputmode="numeric"></label>
+          <label>Alue 4 alkaa <input id="hrLimit3" type="number" min="20" max="250" inputmode="numeric"></label>
+          <label>Alue 5 alkaa <input id="hrLimit4" type="number" min="20" max="250" inputmode="numeric"></label>
+          <label>Alue 5 päättyy <input id="hrLimit5" type="number" min="20" max="250" inputmode="numeric"></label>
+        </div>
+        <p id="hrLimitsStatus" class="muted"></p>
+        <button id="hrSave" class="primary-btn" disabled>Tallenna sykerajat</button>
+        <button id="hrReset" class="secondary-btn" hidden>Käytä Polar-rajoja</button>
+      </details>
       <div id="workoutList" class="workout-list"></div>
     </section>
 
@@ -104,7 +127,7 @@
           <button type="button" class="history-period" data-history="month" aria-pressed="false">Kaikki kuukaudet</button>
         </div>
         <label for="historyMeasure">Askelmäärät</label><select id="historyMeasure"><option value="total">Kokonaismäärät</option><option value="avg">Päiväkeskiarvot</option></select>
-        <label class="compare-auto"><input type="checkbox" id="historyWide"> Leveät, sivuttain vieritettävät kuvaajat</label>
+        <label class="compare-auto"><input type="checkbox" id="historyWide" checked> Leveät, sivuttain vieritettävät kuvaajat</label>
       </article>
       <div id="historyContent"></div>
     </section>
@@ -125,7 +148,7 @@
         <div class="polar-actions">
           <button id="polarScan" class="secondary-btn" disabled>Lue Polar-tiedot</button>
           <button id="polarCheckActivity" class="secondary-btn" disabled>Tarkista ja täydennä askeleet</button>
-          <button id="polarRepairSports" class="secondary-btn" disabled>Korjaa harjoitusten lajit</button>
+          <button id="polarRepairSports" class="secondary-btn" disabled>Täydennä harjoitusten laji- ja syketiedot</button>
           <button id="polarCancel" class="text-btn" hidden>Keskeytä</button>
         </div>
         <details class="report-options">
@@ -184,7 +207,7 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.6.2 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.6.3 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="reports.js"></script>

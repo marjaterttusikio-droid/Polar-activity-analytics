@@ -73,6 +73,26 @@
     }
     return [...out.values()].sort((a,b)=>a.month.localeCompare(b.month));
   }
+  function validHrLimits(limits){
+    return Array.isArray(limits)&&limits.length===6&&limits.every((n,i)=>Number.isInteger(n)&&n>=20&&n<=250&&(i===0||n>limits[i-1]));
+  }
+  function hrLimits(settings){
+    const row=(Array.isArray(settings)?settings:[]).find(s=>s?.key==="hr-zones");
+    return validHrLimits(row?.limits)?[...row.limits]:null;
+  }
+  function heartZones(histogram,limits){
+    if(!validHrLimits(limits)||!Array.isArray(histogram)||!histogram.length)return null;
+    const zones=limits.slice(0,5).map((low,i)=>({index:i+1,low,high:i===4?limits[5]:limits[i+1]-1,seconds:0}));
+    let below=0,above=0,total=0;
+    for(const [hr,sec] of histogram){
+      if(!Number.isInteger(hr)||number(sec)===null)continue;
+      total+=sec;
+      if(hr<limits[0])below+=sec;
+      else if(hr>limits[5])above+=sec;
+      else{const z=zones.find(x=>hr>=x.low&&hr<=x.high);if(z)z.seconds+=sec}
+    }
+    return {zones,below,above,total};
+  }
   function summarize(daily,workouts,start,end,corrections=[]){
     const dates=days(start,end), keys=new Set(dates);
     const d=new Map(daily.filter(x=>keys.has(x.date)).map(x=>[x.date,x]));
@@ -171,6 +191,6 @@
     return {first,last:today,months:[...groups.values()].reverse()};
   }
   function change(current,previous){return current===null||previous===null?null:{absolute:current-previous,percent:previous===0?null:(current-previous)/previous*100}}
-  const api={validDate,number,monthlyCorrections,estimatedStep,localToday,fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
+  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
   if(typeof module!=='undefined')module.exports=api;else root.PolarReports=api;
 })(typeof window!=='undefined'?window:globalThis);

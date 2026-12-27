@@ -129,6 +129,89 @@
     }
     return false;
   }
+  // Persist only aggregate seconds by integer bpm, not samples or timestamps.
+  function sanitizeHistogram(value){
+    if(!Array.isArray(value)||!value.length||value.length>250)return null;
+    const seen=new Set(),out=[];
+    for(const pair of value){
+      if(!Array.isArray(pair)||pair.length!==2||!Number.isInteger(pair[0])||pair[0]<20||pair[0]>250||seen.has(pair[0])||num(pair[1],356400)===null||pair[1]<=0)return null;
+      seen.add(pair[0]);out.push([pair[0],pair[1]]);
+    }
+    if(out.reduce((n,r)=>n+r[1],0)>356400)return null;
+    return out.sort((a,b)=>a[0]-b[0]);
+  }
+  function sanitizeZones(value){
+    if(!Array.isArray(value)||!value.length||value.length>5)return null;
+    const out=[],seen=new Set();
+    for(const z of value){
+      if(!object(z)||!Number.isInteger(z.index)||z.index<1||z.index>5||seen.has(z.index)||num(z.low,250)===null||num(z.high,250)===null||z.low<20||z.high<z.low||num(z.seconds,356400)===null)return null;
+      seen.add(z.index);out.push({index:z.index,low:z.low,high:z.high,seconds:z.seconds});
+    }
+    out.sort((a,b)=>a.index-b.index);
+    if(out.some((r,i)=>i>0&&out[i-1].high>r.low)||out.reduce((n,z)=>n+z.seconds,0)>356400)return null;
+    return out;
+  }
+  function polarZones(o){
+    if(!object(o))return null;
+    const typed=Array.isArray(o.zones)?o.zones.find(z=>z?.type==="ZONE_TYPE_HEART_RATE"):null;
+    const generic=o.heartRateZones??o.heartRate?.zones;
+    const list=typed?.zones??(Array.isArray(generic)?generic:generic?.zone??generic?.zones);
+    if(!Array.isArray(list)||!list.length||list.length>5)return null;
+    const sorted=[...list].sort((a,b)=>(a?.lowerLimit??a?.["lower-limit"]??a?.lower??0)-(b?.lowerLimit??b?.["lower-limit"]??b?.lower??0));
+    const zones=sorted.map((z,i)=>{
+      const low=first(z?.lowerLimit,z?.["lower-limit"],z?.lower),high=first(z?.higherLimit,z?.upperLimit,z?.["upper-limit"],z?.upper);
+      const time=first(z?.inZone,z?.["in-zone"],z?.duration);
+      const iso=isoMinutes(time);
+      const sec=first(iso===null?null:iso*60,num(z?.durationSeconds,356400),num(z?.inZoneSeconds,356400),
+        num(z?.durationMillis,356400000)===null?null:z.durationMillis/1000,
+        num(z?.inZoneMillis,356400000)===null?null:z.inZoneMillis/1000,
+        typed&&num(time,356400000)!==null?time/1000:null);
+      return {index:first(z?.index,z?.zoneIndex,sorted.length===5?i+1:null),low,high,seconds:sec};
+    });
+    return sanitizeZones(zones);
+  }
+  function heartHistogram(o,limitMin){
+    if(!object(o))return null;
+    const container=o.samples;
+    const typed=Array.isArray(container?.samples)?container.samples.find(s=>s?.type==="HEART_RATE"):Array.isArray(container)?container.find(s=>s?.type==="HEART_RATE"||s?.["sample-type"]==="0"):null;
+    const series=typed??container?.heartRate??container?.heartrate??o.heartRateSamples;
+    const values=Array.isArray(series)?series:series?.values??series?.samples??(typeof series?.data==="string"?series.data.split(","):null);
+    if(!Array.isArray(values)||!values.length||values.length>1000000)return null;
+    const rate=first(...[series,container,o].filter(object).flatMap(x=>[
+      num(x.intervalMillis,60000)===null?null:x.intervalMillis/1000,
+      num(x.recordingIntervalMillis,60000)===null?null:x.recordingIntervalMillis/1000,
+      num(x.sampleIntervalMillis,60000)===null?null:x.sampleIntervalMillis/1000,
+      num(x.recordingRate,60),num(x["recording-rate"],60),num(x.intervalSeconds,60),num(x.recordingIntervalSeconds,60),num(x.sampleIntervalSeconds,60)]));
+    const bpm=x=>{const v=object(x)?first(x.value,x.heartRate,x.bpm):x;const n=typeof v==="string"&&/^\d+$/.test(v)?Number(v):v;return Number.isInteger(n)&&n>=20&&n<=250?n:null};
+    const timestamp=x=>{
+      if(!object(x))return null;
+      const v=first(x.timestamp,x.dateTime,x.time,x.startTime);
+      if(typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(v)){const t=Date.parse(v);return Number.isFinite(t)?t/1000:null}
+      if(typeof v==="string"){const t=isoMinutes(v);if(t!==null)return t*60}
+      return first(num(x.offsetSeconds,356400),num(x.elapsedSeconds,356400),num(x.offsetMillis,356400000)===null?null:x.offsetMillis/1000);
+    };
+    const ts=values.map(timestamp),hasTime=ts.some(t=>t!==null);
+    if(hasTime&&!ts.every(t=>t!==null))return null;
+    if(hasTime&&ts.some((t,i)=>i>0&&t<=ts[i-1]))return null;
+    if(!hasTime&&!(rate>0))return null;
+    const available=limitMin===null||limitMin===undefined?356400:limitMin*60;
+    // Do not accept a guessed sample rate or a run of samples much longer than the exercise.
+    if(!hasTime&&values.length*rate>available+rate+2)return null;
+    const buckets=new Map();
+    for(let i=0;i<values.length;i++){
+      const v=bpm(values[i]);if(v===null)continue;
+      let sec=hasTime?(i+1<values.length?ts[i+1]-ts[i]:0):Math.min(rate,Math.max(0,available-i*rate));
+      if(hasTime&&sec>(rate>0?Math.min(60,rate*2):30))continue;
+      if(sec>0)buckets.set(v,(buckets.get(v)||0)+sec);
+    }
+    const result=sanitizeHistogram([...buckets]);
+    return result&&result.reduce((a,b)=>a+b[1],0)<=available+2?result:null;
+  }
+  function mergeHistograms(parts){
+    const map=new Map();
+    for(const h of parts)if(h)for(const [v,t] of h)map.set(v,(map.get(v)||0)+t);
+    return sanitizeHistogram([...map]);
+  }
   async function workout(o,name){
     if(!object(o)||!Array.isArray(o.exercises)||!o.exercises.length||!o.exercises.every(object))return null;
     const day=date(o.startTime)||filenameDate(name);if(!day)return null;
@@ -149,6 +232,10 @@
     const avg=first(num(o.hrAvg,250),num(single?.hrAvg,250),num(o.heartRate?.average,250),num(single?.heartRate?.average,250));
     const max=first(num(o.hrMax,250),num(single?.hrMax,250),num(o.heartRate?.maximum,250),num(single?.heartRate?.maximum,250));
     if(avg!==null&&avg>0)r.avgHr=avg;if(max!==null&&max>0)r.maxHr=max;
+    const zones=polarZones(o)??(single?polarZones(single):null);
+    if(zones&&(duration===null||zones.reduce((n,z)=>n+z.seconds,0)<=duration*60+5))r.hrZones=zones;
+    const histogram=heartHistogram(o,duration)??mergeHistograms(o.exercises.map(x=>heartHistogram(x,mins(x)??(single?duration:null))));
+    if(histogram&&(duration===null||histogram.reduce((n,p)=>n+p[1],0)<=duration*60+2))r.hrHistogram=histogram;
     return r;
   }
   // Only documented/explicit field meanings and units are accepted.
@@ -358,7 +445,7 @@
     return out;
   }
   function previewMerge(current,incoming){
-    const stats={newDays:0,newWorkouts:0,existingDays:0,existingWorkouts:0,conflicts:0,sportUpdated:0,unmatchedWorkouts:0,filled:{steps:0,activeMinutes:0,totalCalories:0,activeCalories:0}};
+    const stats={newDays:0,newWorkouts:0,existingDays:0,existingWorkouts:0,conflicts:0,sportUpdated:0,hrUpdated:0,unmatchedWorkouts:0,filled:{steps:0,activeMinutes:0,totalCalories:0,activeCalories:0}};
     const daily=new Map(current.daily.map(x=>[x.date,x])),workouts=new Map(current.workouts.map(x=>[x.id,x]));
     if(!incoming.repairSportsOnly)for(const row of incoming.daily){const old=daily.get(row.date);stats[old?"existingDays":"newDays"]++;const merged=mergeDaily(old,row,stats);for(const k of Object.keys(stats.filled))if(merged[k]!==undefined&&merged[k]!==null&&(old?.[k]===undefined||old?.[k]===null))stats.filled[k]++;daily.set(row.date,merged)}
     for(const row of incoming.workouts){
@@ -368,6 +455,13 @@
       if(old.date===row.date&&improvesSport(old.sport,row.sport)){out.sport=row.sport;stats.sportUpdated++;}
       else if(!incoming.repairSportsOnly&&!unknownSport(row.sport)&&!unknownSport(old.sport)&&old.sport!==row.sport)stats.conflicts++;
       if(!incoming.repairSportsOnly)for(const k of ["durationMin","distanceKm","avgHr","maxHr"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null)out[k]=row[k];else if(old[k]!==row[k])stats.conflicts++}
+      if(old.date===row.date){
+        let updated=false;
+        for(const k of ["hrZones","hrHistogram","avgHr","maxHr"]){
+          if(row[k]!==undefined&&(old[k]===undefined||old[k]===null)){out[k]=row[k];updated=true}
+        }
+        if(updated)stats.hrUpdated++;
+      }
       workouts.set(row.id,out);
     }
     const settings=current.settings.filter(x=>x.key!=="app").concat({key:"app",source:"import",lastUpdated:new Date().toISOString()});
@@ -526,6 +620,6 @@
       missingError:missing.filter(d=>errorDates.has(d)&&!readDates.has(d)).length,missingUnknown:missing.filter(d=>!readDates.has(d)&&!errorDates.has(d)).length,
       shapes:Object.fromEntries(Object.entries(shapeGroups).map(([k,v])=>[k,rank(v)])),roots:Object.fromEntries(Object.entries(rootGroups).map(([k,v])=>[k,rank(v)]))};
   }
-  const api={scan,diagnose,stepSeries,calibratedSamples,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
+  const api={scan,diagnose,sanitizeHistogram,sanitizeZones,heartHistogram,polarZones,stepSeries,calibratedSamples,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
   if(typeof module!=="undefined")module.exports=api;else root.PolarHistoryImport=api;
 })(typeof window!=="undefined"?window:globalThis);

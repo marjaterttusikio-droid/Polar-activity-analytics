@@ -57,7 +57,10 @@
   const num=(x,max)=>typeof x==="number"&&Number.isFinite(x)&&x>=0&&x<=max?x:null;
   const first=(...xs)=>xs.find(x=>x!==null&&x!==undefined)??null;
   function date(x){if(typeof x!=="string"||!/^\d{4}-\d{2}-\d{2}(?:$|T| )/.test(x))return null;const t=x.slice(0,10),d=new Date(t+"T00:00:00Z");return !isNaN(d)&&d.toISOString().slice(0,10)===t&&t>="1980-01-01"&&t<="2100-12-31"?t:null}
-  const filenameDate=n=>date(base(n).match(/(?:^|[-_])(\d{4}-\d{2}-\d{2})(?:[-_.]|$)/)?.[1]);
+  const filenameDate=n=>{
+    const m=base(n).match(/(?:^|[-_])(\d{4})[-_]?(\d{2})[-_]?(\d{2})(?=[-_.T]|$)/);
+    return m?date(m[1]+"-"+m[2]+"-"+m[3]):null;
+  };
   function isoMinutes(x){
     if(typeof x!=="string")return null;
     const m=/^P(?:(\d+(?:\.\d+)?)D)?T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(x);
@@ -156,7 +159,7 @@
     return num(v,max);
   };
   const names={
-    steps:new Set(["steps","stepcount","totalsteps","activesteps"]),
+    steps:new Set(["steps","stepcount","totalsteps","activesteps","dailysteps","dailystepcount","totalstepcount","numberofsteps","stepstotal","stepstotalcount","activestepcount"]),
     minutes:new Set(["activeminutes","activetimeminutes","activedurationminutes","dailyactiveminutes","totalactiveminutes","activetimemin","activedurationmin"]),
     seconds:new Set(["activetimeseconds","activedurationseconds","dailyactivetimeseconds","activetimesec","activedurationsec"]),
     milliseconds:new Set(["activetimemillis","activetimemilliseconds","activetimems","activedurationmillis","activedurationmilliseconds","activedurationms"]),
@@ -166,8 +169,17 @@
     ambiguous:new Set(["calories","kilocalories","kcal","energy","energyexpenditure","energycalories","calorieburn"]),
     raw:new Set(["activityinfos","activityinfolist","activitysamples","metsamples","mets","stepsamples","activitiesperdevice","activityzones","activityclass","activityclasses","samples"])
   };
-  const summaryWrappers=new Set(["summary","activitysummary","dailyactivitysummary","dailysummary","dayactivitysummary","activity","dailyactivity","activitydata","data","dailydata","day"]);
-  function namedDate(o){return first(date(o?.date),date(o?.activityDate),date(o?.activity_date),date(o?.dailyDate),date(o?.dayDate));}
+  const summaryWrappers=new Set(["summary","activitysummary","dailyactivitysummary","dailysummary","dayactivitysummary","activity","dailyactivity","activitydata","data","dailydata","day","activitytotals","dailytotals","dailyactivitytotals","activitymetrics","dailymetrics","metrics"]);
+  function namedDate(o){
+    if(!object(o))return null;
+    const keys=new Set(["date","activitydate","dailydate","daydate","localdate","calendardate","day"]);
+    for(const [k,v] of Object.entries(o))if(keys.has(keyName(k))&&typeof v==="string"){
+      const compact=/^(\d{4})[-_]?(\d{2})[-_]?(\d{2})$/.exec(v);
+      const d=date(v)||(compact?date(compact[1]+"-"+compact[2]+"-"+compact[3]):null);
+      if(d)return d;
+    }
+    return null;
+  }
   function scopes(o,day){
     const out=[],queue=[{node:o,depth:0}],seen=new Set();
     while(queue.length&&out.length<24){
@@ -177,6 +189,15 @@
       if(depth<3)for(const [k,v] of Object.entries(node))if(summaryWrappers.has(keyName(k))&&object(v)&&queue.length<24)queue.push({node:v,depth:depth+1});
     }
     return out;
+  }
+  function typedSteps(v){
+    if(object(v)){
+      const unit=typeof v.unit==="string"?v.unit.toLowerCase().trim():v.unit;
+      if(unit!==undefined&&unit!==null&&!["step","steps","count","askel","askelta"].includes(unit))return null;
+      v=v.value??v.count??v.total;
+    }
+    const n=numberValue(v,250000);
+    return n!==null&&Number.isInteger(n)?n:null;
   }
   function typedDuration(v){
     const iso=isoMinutes(v);if(iso!==null)return iso<=1440?iso:null;
@@ -205,7 +226,7 @@
     for(const src of list){
       for(const [key,value] of Object.entries(src)){
         const k=keyName(key);
-        if(names.steps.has(k))values.steps.push(numberValue(value,250000));
+        if(names.steps.has(k))values.steps.push(typedSteps(value));
         else if(names.minutes.has(k))values.activeMinutes.push(numberValue(value,1440));
         else if(names.seconds.has(k)){const n=numberValue(value,86400);values.activeMinutes.push(n===null?null:n/60);}
         else if(names.milliseconds.has(k)){const n=numberValue(value,86400000);values.activeMinutes.push(n===null?null:n/60000);}
@@ -234,6 +255,43 @@
     }
     return Object.keys(r).length>2?r:null;
   }
+  // Explicit daily-summary collections only. Never sum samples, device records,
+  // or multiple conflicting totals. Collection entries must identify their day.
+  function activityRows(o,name,stats){
+    const collections=new Set(["days","dailyactivities","dailysummaries","dailyactivitysummaries","dailyrecords","dailyactivity","dailydata","activitysummary","data"]);
+    const nodes=[];
+    if(Array.isArray(o))o.forEach(x=>{if(object(x)&&namedDate(x))nodes.push(x)});
+    else if(object(o)&&o.hasData!==false){
+      nodes.push(o);
+      const queue=[{node:o,depth:0}];
+      while(queue.length){
+        const {node,depth}=queue.shift();
+        if(depth>=3)continue;
+        for(const [k,v] of Object.entries(node)){
+          if(collections.has(keyName(k))&&Array.isArray(v)){
+            // Reject repeated dates in an array: it might contain partial samples.
+            const valid=v.filter(x=>object(x)&&namedDate(x));
+            const counts=new Map();
+            for(const x of valid){const d=namedDate(x);counts.set(d,(counts.get(d)||0)+1)}
+            for(const x of valid)if(counts.get(namedDate(x))===1)nodes.push(x);
+          }else if(summaryWrappers.has(keyName(k))&&object(v))queue.push({node:v,depth:depth+1});
+        }
+      }
+    }
+    if(Array.isArray(o)){
+      const counts=new Map();for(const x of nodes){const d=namedDate(x);counts.set(d,(counts.get(d)||0)+1)}
+      for(let i=nodes.length-1;i>=0;i--)if(counts.get(namedDate(nodes[i]))>1)nodes.splice(i,1);
+    }
+    const rows=new Map(),conflicting=new Set();
+    for(const node of nodes){
+      const r=activity(node,node===o?name:"",stats);if(!r)continue;
+      const old=rows.get(r.date);
+      if(old&&old.steps!==undefined&&r.steps!==undefined&&old.steps!==r.steps)conflicting.add(r.date);
+      rows.set(r.date,mergeDaily(old,r,stats||{conflicts:0}));
+    }
+    for(const d of conflicting){const r=rows.get(d);delete r.steps;if(Object.keys(r).length===2)rows.delete(d)}
+    return {rows:[...rows.values()],dates:[...new Set([filenameDate(name),...nodes.flatMap(node=>scopes(node,null).map(namedDate))].filter(Boolean))]};
+  }
   function mergeDaily(old,row,stats){
     if(!old)return row;const out={...old};
     for(const k of ["steps","activeMinutes","totalCalories","activeCalories"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null)out[k]=row[k];else if(old[k]!==row[k])stats.conflicts++}
@@ -259,17 +317,25 @@
     const settings=current.settings.filter(x=>x.key!=="app").concat({key:"app",source:"import",lastUpdated:new Date().toISOString()});
     return {data:{daily:[...daily.values()],workouts:[...workouts.values()],settings},stats};
   }
-  async function scan(files,{progress=()=>{},alive=()=>true,repairSportsOnly=false}={}){
-    const daily=new Map(),workouts=new Map(),stats={total:0,processed:0,training:0,activity:0,target:0,fitness:0,other:0,unsupported:0,errors:0,duplicates:0,conflicts:0,missingDuration:0,recognizedSports:0,rawActivityFiles:0,ambiguousCaloriesFiles:0,ambiguousDurationFiles:0};
+  async function scan(files,{progress=()=>{},alive=()=>true,repairSportsOnly=false,activityOnly=false}={}){
+    const daily=new Map(),workouts=new Map(),activityDates=new Map(),stats={total:0,processed:0,training:0,activity:0,target:0,fitness:0,other:0,unsupported:0,errors:0,duplicates:0,conflicts:0,missingDuration:0,recognizedSports:0,rawActivityFiles:0,ambiguousCaloriesFiles:0,ambiguousDurationFiles:0};
+    function mark(day,status){
+      if(!day)return;
+      const old=activityDates.get(day)||{date:day,files:0,read:0,noSteps:0,errors:0};
+      if(status==="file")old.files++;else old[status]++;
+      activityDates.set(day,old);
+    }
     const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
     const all=[];
     for(const f of files){check(alive(),"Tuonti keskeytetty.");if(/\.zip$/i.test(f.name)){const es=await entries(f);for(const e of es)all.push({f,e})}else all.push({f,e:{name:f.name,kind:classify(f.name),direct:true}});check(all.length<=MAX_ENTRIES,"Enintään 30 000 tiedostoa tuontia kohden.")}
     stats.total=all.length;progress({...stats});
     for(const {f,e} of all){
       check(alive(),"Tuonti keskeytetty.");
-      if(e.kind!=="training"&&(repairSportsOnly||e.kind!=="activity")){stats[e.kind]++}
+      if((activityOnly&&e.kind!=="activity")||(e.kind!=="training"&&(repairSportsOnly||e.kind!=="activity"))){stats[e.kind]++}
       else{
         stats[e.kind]++;
+        const fileDay=e.kind==="activity"?filenameDate(e.name):null;
+        if(fileDay)mark(fileDay,"file");
         try{
           let data;
           if(e.direct){check(f.size<=MAX_ENTRY,"Tiedosto liian suuri.");data=JSON.parse((await f.text()).replace(/^\uFEFF/,""))}
@@ -281,20 +347,23 @@
             else if(workouts.has(row.id))stats.duplicates++;
             else{workouts.set(row.id,row);if(row.durationMin===undefined)stats.missingDuration++;if(!unknownSport(row.sport))stats.recognizedSports++}
           }else{
-            const row=activity(data,e.name,stats);
-            if(!row)stats.unsupported++;
-            else{const old=daily.get(row.date);if(old)stats.duplicates++;daily.set(row.date,mergeDaily(old,row,stats))}
+            const parsed=activityRows(data,e.name,stats);
+            const dates=new Set([...parsed.dates,...parsed.rows.map(r=>r.date)]),stepDates=new Set(parsed.rows.filter(r=>r.steps!==undefined).map(r=>r.date));
+            for(const day of dates){if(day!==fileDay)mark(day,"file");mark(day,"read");if(!stepDates.has(day))mark(day,"noSteps")}
+            if(!parsed.rows.length)stats.unsupported++;
+            for(const row of parsed.rows){const old=daily.get(row.date);if(old)stats.duplicates++;daily.set(row.date,mergeDaily(old,row,stats))}
+
           }
-        }catch(_){if(!alive())fail("Tuonti keskeytetty.");stats.errors++}
+        }catch(_){if(!alive())fail("Tuonti keskeytetty.");stats.errors++;if(fileDay)mark(fileDay,"errors")}
       }
       stats.processed++;
       if(stats.processed%20===0||stats.processed===stats.total){progress({...stats});await yieldUI()}
     }
     check(alive(),"Tuonti keskeytetty.");
-    const result={daily:[...daily.values()],workouts:[...workouts.values()],stats,repairSportsOnly};
+    const result={daily:activityOnly?[...daily.values()].filter(r=>r.steps!==undefined).map(r=>({date:r.date,steps:r.steps,source:"import"})):[...daily.values()],workouts:[...workouts.values()],stats,repairSportsOnly,activityOnly,activityDates:[...activityDates.values()].sort((a,b)=>a.date.localeCompare(b.date))};
     stats.coverage=Object.fromEntries(["steps","activeMinutes","totalCalories","activeCalories"].map(k=>[k,result.daily.filter(r=>r[k]!==undefined).length]));
     return result;
   }
-  const api={scan,workout,activity,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
+  const api={scan,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
   if(typeof module!=="undefined")module.exports=api;else root.PolarHistoryImport=api;
 })(typeof window!=="undefined"?window:globalThis);

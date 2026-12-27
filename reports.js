@@ -118,7 +118,25 @@
     }
     return {first,last,periods,overall:summarize(ds,ws,first,last)};
   }
+  // Coverage is measured per civil calendar day, including explicitly recorded zero steps.
+  // The estimate starts with the first known local record and ends today.
+  function monthlyCoverage(daily,workouts,today=localToday()){
+    if(!validDate(today))return {first:null,last:null,months:[]};
+    const validRow=r=>r&&validDate(r.date)&&r.date>= "1980-01-01"&&r.date<=today;
+    const records=[...daily.filter(validRow),...workouts.filter(validRow)];
+    if(!records.length)return {first:null,last:null,months:[]};
+    const first=records.reduce((min,r)=>r.date<min?r.date:min,today);
+    const measured=new Set(daily.filter(r=>validRow(r)&&number(r.steps)!==null).map(r=>r.date));
+    const groups=new Map();
+    for(const d of days(first,today)){
+      const key=d.slice(0,7);
+      if(!groups.has(key))groups.set(key,{key,start:d,end:d,expected:0,measured:0,missing:0});
+      const g=groups.get(key);g.end=d;g.expected++;
+      if(measured.has(d))g.measured++;else g.missing++;
+    }
+    return {first,last:today,months:[...groups.values()].reverse()};
+  }
   function change(current,previous){return current===null||previous===null?null:{absolute:current-previous,percent:previous===0?null:(current-previous)/previous*100}}
-  const api={validDate,number,localToday,fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries};
+  const api={validDate,number,localToday,fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
   if(typeof module!=='undefined')module.exports=api;else root.PolarReports=api;
 })(typeof window!=='undefined'?window:globalThis);

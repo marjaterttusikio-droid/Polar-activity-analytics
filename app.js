@@ -45,6 +45,7 @@ function render(){
   renderWorkouts(localWorkouts);
   setupReportDates();renderReport();
   renderHistory();
+  renderCoverage();
 }
 // Calendar navigation uses civil dates; DST and month/year boundaries do not skip days.
 function shiftDay(day,offset){
@@ -155,6 +156,7 @@ function renderWorkouts(rows){
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function switchTab(name){
   const isReport=name==="reports-month"||name==="reports-year";
+  if(name==="data"&&session)renderCoverage();
   if(isReport){
     reportPeriod=name==="reports-year"?"year":"month";
     $("reportHeading").textContent=reportPeriod==="year"?"Vuosiraportti":"Kuukausiraportti";
@@ -342,6 +344,13 @@ function renderHistory(){
   $("historyContent").innerHTML=html;
 }
 
+function renderCoverage(){
+  const c=R.monthlyCoverage(localDaily,localWorkouts);
+  if(!c.months.length){$("coverageContent").innerHTML='<p class="muted">Ei vielä omia tietoja.</p>';return;}
+  const rows=c.months.map(m=>'<tr><th scope="row">'+escapeHtml(periodLabel(m.key))+'</th><td>'+m.measured+' / '+m.expected+'</td><td class="'+(m.missing?'coverage-gap':'coverage-ok')+'">'+m.missing+'</td></tr>').join("");
+  $("coverageContent").innerHTML='<p class="fineprint">Ajanjakso: '+niceDate(c.first)+' – '+niceDate(c.last)+'. Ensimmäinen ja nykyinen kuukausi voivat olla vajaita. Tämän päivän mittaus voi vielä täydentyä.</p><div class="coverage-scroll"><table class="coverage-table"><thead><tr><th scope="col">Kuukausi</th><th scope="col">Mitatut / päivät</th><th scope="col">Puuttuu</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="fineprint">Puuttuva tarkoittaa, ettei askelmäärää ole tallennettu. Puuttuvien harjoitusten määrää ei voi päätellä.</p>';
+}
+
 /* 2.3 security controller. All live user records exist only in the unlocked
    session. Persisted state is a single authenticated encrypted vault. */
 const V=window.PolarVault;
@@ -375,7 +384,7 @@ function clearImport(){
 function clearRenderedData(){
   localDaily=[];localWorkouts=[];reportSelection={};homeDay=null;dayGesture=null;
   $("dayPicker").value="";$("dayPicker").min="";$("dayPicker").max="";$("weeklyChart").setAttribute("aria-label","");
-  for(const id of ["weeklyChart","workoutList","reportContent","historyContent","reportDate","compareDate"])$(id).innerHTML="";
+  for(const id of ["weeklyChart","workoutList","reportContent","historyContent","coverageContent","reportDate","compareDate"])$(id).innerHTML="";
   for(const id of ["homeDate","dayStatus","dayWorkoutNote","weekRange","stepsValue","stepsNote","workoutValue","dbStatus","insightText","reportNotice","toast"])$(id).textContent="";
   $("toast").classList.remove("show");
   clearImport();clearPolarImport();
@@ -406,8 +415,8 @@ function touchVault(){
   lastActivity=Date.now();scheduleIdle();
 }
 for(const event of ["pointerdown","keydown","touchstart","scroll"]){document.addEventListener(event,touchVault,{capture:true,passive:true})}
-document.addEventListener("visibilitychange",()=>{if(session){if(deadlineCheck()){scheduleIdle();renderHomeDay()}}});
-window.addEventListener("pageshow",()=>{if(session&&deadlineCheck()){scheduleIdle();renderHomeDay()}});
+document.addEventListener("visibilitychange",()=>{if(session){if(deadlineCheck()){scheduleIdle();renderHomeDay();renderCoverage()}}});
+window.addEventListener("pageshow",()=>{if(session&&deadlineCheck()){scheduleIdle();renderHomeDay();renderCoverage()}});
 window.addEventListener("pagehide",()=>{lockVault()});
 function activateSession(opened){
   session=opened;vaultExists=true;lastActivity=Date.now();
@@ -576,9 +585,34 @@ function clearPolarImport(){
   $("polarProgress").hidden=true;$("polarProgressText").textContent="";
   $("polarPreview").hidden=true;$("polarPreview").textContent="";
   $("polarSave").hidden=true;$("polarSave").disabled=true;
-  $("polarScan").disabled=true;$("polarRepairSports").disabled=true;$("polarCancel").hidden=true;
+  $("polarScan").disabled=true;$("polarCheckActivity").disabled=true;$("polarRepairSports").disabled=true;$("polarCancel").hidden=true;
 }
 function polarMergeBase(data){return {...data,daily:data.daily.filter(x=>!isDemo(x,"daily")),workouts:data.workouts.filter(x=>!isDemo(x,"workouts"))}}
+function activityAudit(result,current){
+  const stored=new Set(current.daily.filter(r=>valid(r.steps)!==null&&!isDemo(r,"daily")).map(r=>r.date));
+  const parsed=new Set(result.daily.filter(r=>valid(r.steps)!==null).map(r=>r.date));
+  const dated=new Map(result.activityDates.map(r=>[r.date,r]));
+  const years=new Map();
+  function add(d,k){const y=d.slice(0,4);if(!years.has(y))years.set(y,{stored:0,parsed:0,new:0,unread:0,noSteps:0,unknown:0});years.get(y)[k]++}
+  for(const d of stored)add(d,"stored");
+  for(const d of parsed){add(d,"parsed");if(!stored.has(d))add(d,"new")}
+  for(const [d,row] of dated)if(!parsed.has(d)&&!stored.has(d))add(d,row.read?"noSteps":"unread");
+  // Only count date gaps between earliest and latest identifiable data.
+  const all=[...new Set([...stored,...parsed,...dated.keys()])].filter(d=>R.validDate(d)&&d>="1980-01-01"&&d<=R.localToday()).sort();
+  if(all.length){for(const d of R.days(all[0],all.at(-1)))if(!stored.has(d)&&!parsed.has(d)&&!dated.has(d))add(d,"unknown")}
+  const lines=["ASKELEIDEN TARKISTUS","Aktiviteettitiedostoja: "+result.stats.activity,"Askelpäiviä paketissa: "+parsed.size,"Täydennettäviä puuttuvia askelpäiviä: "+[...parsed].filter(d=>!stored.has(d)).length];
+  for(const [y,v] of [...years].sort((a,b)=>a[0].localeCompare(b[0]))){
+    lines.push("",y+" — tallessa "+v.stored+" pv · paketissa "+v.parsed+" pv · uusia "+v.new+" pv");
+    if(v.noSteps)lines.push("Tiedostopäiviä ilman tunnistettua askelmäärää: "+v.noSteps);
+    if(v.unread)lines.push("Tiedostopäiviä, joita ei saatu luettua: "+v.unread);
+    if(v.unknown)lines.push("Päiviä ilman tunnistettua tietuetta tai tiedostopäivää: "+v.unknown);
+  }
+  const examples=[...dated.values()].filter(r=>!stored.has(r.date)&&!parsed.has(r.date)).slice(0,12);
+  if(examples.length)lines.push("","Esimerkkejä puuttuvista päivistä: "+examples.map(r=>r.date+(r.read?" (ei tunnistettua askelmäärää)":" (lukuvirhe)")).join(", "));
+  if(result.stats.errors)lines.push("Lukuvirheitä yhteensä: "+result.stats.errors);
+  lines.push("","Tarkistus ei muuta tietoja. Vain löydetyt puuttuvat askeleet täydennetään tallennettaessa.");
+  return lines.join("\n");
+}
 function polarSummary(result,stats){
   const n=result.stats;
   const lines=result.repairSportsOnly?[
@@ -606,54 +640,55 @@ $("polarFiles").addEventListener("change",()=>{
   const files=Array.from($("polarFiles").files||[]);
   const mb=files.reduce((sum,f)=>sum+f.size,0)/1e6;
   $("polarFileInfo").textContent=files.length?files.length+" tiedostoa · "+Math.round(mb*10)/10+" Mt":"Ei valittua tiedostoa";
-  $("polarScan").disabled=!files.length;$("polarRepairSports").disabled=!files.length;
+  $("polarScan").disabled=!files.length;$("polarCheckActivity").disabled=!files.length;$("polarRepairSports").disabled=!files.length;
 });
 $("polarCancel").addEventListener("click",()=>{if(polarTask)polarTask.cancelled=true;$("polarProgressText").textContent="Keskeytetään…"});
-async function scanPolar(repairSportsOnly=false){
+async function scanPolar(repairSportsOnly=false,activityOnly=false){
   if(!P||!deadlineCheck()||mutationBusy)return;
   const files=Array.from($("polarFiles").files||[]);if(!files.length)return;
   const current=session,task={cancelled:false};polarTask=task;mutationBusy=true;polarPreview=null;
-  $("polarFiles").disabled=true;$("polarScan").disabled=true;$("polarRepairSports").disabled=true;$("polarCancel").hidden=false;
+  $("polarFiles").disabled=true;$("polarScan").disabled=true;$("polarCheckActivity").disabled=true;$("polarRepairSports").disabled=true;$("polarCancel").hidden=false;
   $("polarPreview").hidden=true;$("polarPreview").textContent="";$("polarSave").hidden=true;$("polarSave").disabled=true;
   $("polarProgress").hidden=false;$("polarProgress").max=1;$("polarProgress").value=0;
   $("polarProgressText").textContent="Luetaan tiedostoluetteloa…";
   const alive=()=>!task.cancelled&&session===current&&deadlineCheck();
   try{
-    const result=await P.scan(files,{alive,repairSportsOnly,progress:n=>{
+    const result=await P.scan(files,{alive,repairSportsOnly,activityOnly,progress:n=>{
       if(!alive())return;
       $("polarProgress").max=Math.max(1,n.total);$("polarProgress").value=n.processed;
       $("polarProgressText").textContent="Tarkistettu "+n.processed+" / "+n.total+" tiedostoa";
     }});
     if(!alive())return;
-    const merged=P.previewMerge(repairSportsOnly?current.data:polarMergeBase(current.data),result);
+    const merged=P.previewMerge(repairSportsOnly||activityOnly?current.data:polarMergeBase(current.data),result);
     polarPreview={result,record:current.record};
-    $("polarPreview").textContent=polarSummary(result,merged.stats);
+    $("polarPreview").textContent=activityOnly?activityAudit(result,current.data):polarSummary(result,merged.stats);
     $("polarPreview").hidden=false;
-    const hasData=repairSportsOnly?merged.stats.sportUpdated>0:!!(result.daily.length||result.workouts.length);
+    const hasData=activityOnly?merged.stats.filled.steps>0:repairSportsOnly?merged.stats.sportUpdated>0:!!(result.daily.length||result.workouts.length);
     $("polarSave").hidden=!hasData;$("polarSave").disabled=!hasData;
-    $("polarProgressText").textContent=hasData?"Tiedostot luettu. Tallenna löytyneet tiedot.":repairSportsOnly?"Täydennettäviä lajeja ei löytynyt. Mitään ei tallennettu.":"Yhtään tuettua tietuetta ei löytynyt. Mitään ei tallennettu.";
+    $("polarProgressText").textContent=hasData?"Tiedostot luettu. Tallenna löytyneet tiedot.":repairSportsOnly?"Täydennettäviä lajeja ei löytynyt. Mitään ei tallennettu.":activityOnly?"Ei uusia tunnistettuja askelpäiviä. Mitään ei tallennettu.":"Yhtään tuettua tietuetta ei löytynyt. Mitään ei tallennettu.";
   }catch(err){
     if(session===current)$("polarProgressText").textContent=task.cancelled?"Tarkistus keskeytetty. Mitään ei tallennettu.":"Tarkistus epäonnistui: "+(err?.message||"Tiedostoa ei voi lukea.");
   }finally{
     if(polarTask===task){polarTask=null;mutationBusy=false;
-      if(session===current){$("polarFiles").disabled=false;$("polarScan").disabled=false;$("polarRepairSports").disabled=false;$("polarCancel").hidden=true}
+      if(session===current){$("polarFiles").disabled=false;$("polarScan").disabled=false;$("polarCheckActivity").disabled=false;$("polarRepairSports").disabled=false;$("polarCancel").hidden=true}
     }
   }
 }
 $("polarScan").addEventListener("click",()=>scanPolar(false));
 $("polarRepairSports").addEventListener("click",()=>scanPolar(true));
+$("polarCheckActivity").addEventListener("click",()=>scanPolar(false,true));
 $("polarSave").addEventListener("click",async()=>{
   if(!deadlineCheck()||mutationBusy||!polarPreview)return;
   const current=session,preview=polarPreview;
   if(!V.sameRecord(current.record,preview.record)){clearPolarImport();toast("Tietokanta muuttui. Tarkista paketti uudelleen.");return}
-  if(!confirm(preview.result.repairSportsOnly?"Täydennetäänkö aiempien harjoitusten lajit? Muut tiedot eivät muutu.":"Tallennetaanko tunnistetut Polar-yhteenvedot paikalliseen salattuun tietokantaan? Aikaisempia ristiriitaisia arvoja ei korvata."))return;
+  if(!confirm(preview.result.activityOnly?"Täydennetäänkö puuttuvat askelmittaukset? Aiemmat askelmäärät ja harjoitukset säilyvät.":preview.result.repairSportsOnly?"Täydennetäänkö aiempien harjoitusten lajit? Muut tiedot eivät muutu.":"Tallennetaanko tunnistetut Polar-yhteenvedot paikalliseen salattuun tietokantaan? Aikaisempia ristiriitaisia arvoja ei korvata."))return;
   if(session!==current||!deadlineCheck())return;
-  mutationBusy=true;$("polarSave").disabled=true;$("polarScan").disabled=true;$("polarRepairSports").disabled=true;
+  mutationBusy=true;$("polarSave").disabled=true;$("polarScan").disabled=true;$("polarCheckActivity").disabled=true;$("polarRepairSports").disabled=true;
   try{
-    const merged=P.previewMerge(preview.result.repairSportsOnly?current.data:polarMergeBase(current.data),preview.result);
-    if(await saveData(merged.data,current)){clearPolarImport();toast(preview.result.repairSportsOnly?"Harjoitusten lajit täydennetty.":"Polar-historiatiedot tallennettu salattuna.")}
+    const merged=P.previewMerge(preview.result.repairSportsOnly||preview.result.activityOnly?current.data:polarMergeBase(current.data),preview.result);
+    if(await saveData(merged.data,current)){clearPolarImport();toast(preview.result.activityOnly?"Puuttuvat askelmittaukset täydennetty.":preview.result.repairSportsOnly?"Harjoitusten lajit täydennetty.":"Polar-historiatiedot tallennettu salattuna.")}
   }catch(err){if(session===current)toast("Tallennus epäonnistui: "+(err?.message||"Tuntematon virhe."))}
-  finally{mutationBusy=false;if(session===current&&polarPreview){$("polarSave").disabled=false;$("polarScan").disabled=false;$("polarRepairSports").disabled=false}}
+  finally{mutationBusy=false;if(session===current&&polarPreview){$("polarSave").disabled=false;$("polarScan").disabled=false;$("polarCheckActivity").disabled=false;$("polarRepairSports").disabled=false}}
 });
 async function initSecurity(){
   try{

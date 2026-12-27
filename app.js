@@ -71,7 +71,7 @@ function renderHomeDay(){
   $("dayToday").disabled=day===today;
   $("dayStatus").textContent=!hasRecord?"Ei tallennettuja tietoja tälle päivälle.":day===today?"Tämän päivän tiedot voivat vielä täydentyä.":"";
   $("stepsValue").textContent=display(steps);
-  $("stepsNote").textContent=steps===null?"Ei mittausta":daily?.stepsMethod==="samples-validated"?"Laskettu mittaussarjasta":"";
+  $("stepsNote").textContent=steps===null?"Ei mittausta":daily?.stepsMethod==="samples-month-checked"?"Laskettu mittaussarjasta; kuukausisumma tarkistettu":daily?.stepsMethod==="samples-validated"?"Laskettu mittaussarjasta":"";
   $("workoutValue").textContent=hasRecord?String(ws.length):"—";
   const ds=ws.map(w=>valid(w.durationMin)).filter(v=>v!==null);
   $("dayWorkoutNote").textContent=ws.length?ds.length?"Kesto: "+duration(ds.reduce((a,b)=>a+b,0))+(ds.length<ws.length?" (vajaa)":""):"Kesto ei tiedossa":hasRecord?"Ei kirjattuja harjoituksia":"Ei tietoa";
@@ -508,7 +508,7 @@ function safeImported(data){
     if(isDemo(d,"daily"))continue;
     const out={date:d.date,source:"import"};
     for(const k of ["steps","activeMinutes","totalCalories","activeCalories","calories"])if(valid(d[k])!==null)out[k]=d[k];
-    if(out.steps!==undefined&&d.stepsMethod==="samples-validated")out.stepsMethod=d.stepsMethod;
+    if(out.steps!==undefined&&["samples-validated","samples-month-checked"].includes(d.stepsMethod))out.stepsMethod=d.stepsMethod;
     daily.push(out);
   }
   for(const w of data.workouts){
@@ -581,9 +581,28 @@ let polarPreview=null,polarTask=null;
 const defaultPolarYear=R.localToday().slice(0,4);
 $("polarYear").innerHTML=Array.from({length:Math.max(1,Number(defaultPolarYear)-1979)},(_,i)=>'<option value="'+(Number(defaultPolarYear)-i)+'">'+(Number(defaultPolarYear)-i)+'</option>').join("")+'<option value="">Kaikki vuodet</option>';
 $("polarYear").value=defaultPolarYear;
+function clearMonthCheck(){
+  $("polarMonthCheck").hidden=true;$("polarVerifyMonth").innerHTML="";$("polarFlowTotal").value="";$("polarMonthEstimate").textContent="";$("polarVerifySave").disabled=true;
+}
+function currentMonthProposals(current,result){return P.monthlySumProposals(current,result,R.localToday())}
+function updateMonthEstimate(){
+  if(!session||!polarPreview)return;
+  const row=currentMonthProposals(session.data,polarPreview.result).find(r=>r.month===$("polarVerifyMonth").value&&r.eligible);
+  const input=$("polarFlowTotal").value.replace(/\s/g,"");
+  $("polarMonthEstimate").textContent=row?"Laskettu kuukausisumma: "+display(row.total,"askelta")+" · "+row.count+" puuttuvaa päivää":"";
+  $("polarVerifySave").disabled=mutationBusy||!row||!/^\d+$/.test(input)||Number(input)!==row.total;
+}
+function showMonthCheck(current,result,month){
+  clearMonthCheck();
+  const options=currentMonthProposals(current,result).filter(r=>r.eligible);
+  if(!options.length)return;
+  $("polarVerifyMonth").innerHTML=options.map(r=>'<option value="'+r.month+'">'+periodLabel(r.month)+'</option>').join("");
+  $("polarVerifyMonth").value=options.some(r=>r.month===month)?month:options[0].month;
+  $("polarMonthCheck").hidden=false;updateMonthEstimate();
+}
 function clearPolarImport(keepFiles=false){
   if(polarTask)polarTask.cancelled=true;
-  polarPreview=null;
+  polarPreview=null;clearMonthCheck();
   if(!keepFiles){$("polarFiles").value="";$("polarFileInfo").textContent="Ei valittua tiedostoa"}
   $("polarFiles").disabled=false;$("polarDiagMonth").disabled=false;$("polarYear").disabled=false;
   $("polarProgress").hidden=true;$("polarProgressText").textContent="";
@@ -614,6 +633,12 @@ function activityAudit(result,current,merged,month){
   if(/^\d{4}-(0[1-9]|1[0-2])$/.test(month||"")&&(!result.year||month.startsWith(result.year+"-"))){
     const r=R.range("month",month,R.localToday()),a=R.summarize(current.daily.filter(d=>!isDemo(d,"daily")),[],r.start,r.end).metrics.steps,b=R.summarize(merged.data.daily.filter(d=>!isDemo(d,"daily")),[],r.start,r.end).metrics.steps;
     lines.push("",periodLabel(month)+" – ennen: "+display(a.total,"askelta")+" ("+a.n+"/"+a.expected+" pv)","Täydennyksen jälkeen: "+display(b.total,"askelta")+" ("+b.n+"/"+b.expected+" pv)","Vertaa tätä Polar Flow'n kuukausisummaan ennen tallennusta.");
+  }
+  const proposed=currentMonthProposals(current,result);
+  if(proposed.length){
+    lines.push("","MITTAUSSARJOJEN SUMMAT – EHDOTUS (ei tallennettu)");
+    for(const r of proposed)lines.push(periodLabel(r.month)+": "+display(r.total,"askelta")+" ("+r.days+"/"+r.expected+" pv; "+r.count+" ehdotettua päivää)"+(r.eligible?"":" – kuukausi kesken tai tietoja puuttuu"));
+    lines.push("Vahvista vain kuukaudet, joiden summa vastaa Polar Flow'n lukua. Kuukausisumman vastaavuus ei yksin todista jokaisen päivän tarkkuutta.");
   }
   for(const [y,v] of [...years].sort((a,b)=>a[0].localeCompare(b[0]))){
     lines.push("",y+" — tallessa "+v.stored+" pv · paketissa "+v.parsed+" pv · uusia "+v.new+" pv");
@@ -651,7 +676,7 @@ function polarSummary(result,stats){
 }
 $("polarFiles").addEventListener("change",()=>{
   if(!deadlineCheck()||mutationBusy){clearPolarImport();return}
-  polarPreview=null;$("polarPreview").hidden=true;$("polarPreview").textContent="";$("polarCopyDiagnosis").hidden=true;
+  polarPreview=null;clearMonthCheck();$("polarPreview").hidden=true;$("polarPreview").textContent="";$("polarCopyDiagnosis").hidden=true;
   $("polarSave").hidden=true;$("polarSave").disabled=true;$("polarProgress").hidden=true;$("polarProgressText").textContent="";
   const files=Array.from($("polarFiles").files||[]);
   const mb=files.reduce((sum,f)=>sum+f.size,0)/1e6;
@@ -664,7 +689,7 @@ $("polarYear").addEventListener("change",()=>{
 });
 $("polarCancel").addEventListener("click",()=>{if(polarTask)polarTask.cancelled=true;$("polarProgressText").textContent="Keskeytetään…"});
 function diagnosisText(r){
-  const t=r.totals,lines=["RAKENNETARKISTUS "+r.month+" (2.6.0)","Tallennettuja askelpäiviä: "+r.stored+" / "+r.dayCount,"ZIP-tiedostoja: "+t.archiveEntries,"Aktiviteettiehdokkaita: "+t.activityCandidates,"Luettuja kohdetiedostoja: "+t.read,"Lukuvirheitä: "+t.errors,"Päivämäärä tiedostonimessä: "+r.filenameDays+" päivältä","Luettu tietue: "+r.readDays+" päivältä","Tunnistetut askelmäärät: "+r.parsedDays+" päivältä","","PUUTTUVAT PÄIVÄT","Luettu tiedosto: "+r.missingRead,"Askelmäärä tunnistettu: "+r.missingParsed,"Vain lukuvirhe: "+r.missingError,"Ei tunnistettua tiedostopäivää: "+r.missingUnknown,"Päiväämättömiä ehdokkaita: "+t.undatedCandidates,"Luettuja ehdokkaita ilman kohdekuukauden päivää: "+t.undatedRead];
+  const t=r.totals,lines=["RAKENNETARKISTUS "+r.month+" (2.6.1)","Tallennettuja askelpäiviä: "+r.stored+" / "+r.dayCount,"ZIP-tiedostoja: "+t.archiveEntries,"Aktiviteettiehdokkaita: "+t.activityCandidates,"Luettuja kohdetiedostoja: "+t.read,"Lukuvirheitä: "+t.errors,"Päivämäärä tiedostonimessä: "+r.filenameDays+" päivältä","Luettu tietue: "+r.readDays+" päivältä","Tunnistetut askelmäärät: "+r.parsedDays+" päivältä","","PUUTTUVAT PÄIVÄT","Luettu tiedosto: "+r.missingRead,"Askelmäärä tunnistettu: "+r.missingParsed,"Vain lukuvirhe: "+r.missingError,"Ei tunnistettua tiedostopäivää: "+r.missingUnknown,"Päiväämättömiä ehdokkaita: "+t.undatedCandidates,"Luettuja ehdokkaita ilman kohdekuukauden päivää: "+t.undatedRead];
   for(const [key,title] of [["missing","PUUTTUVAT PÄIVÄT"],["stored","TALLENNETUT PÄIVÄT"],["undated","PÄIVÄÄMÄTTÖMÄT TIEDOSTOT"]]){
     lines.push("",title+" – rakenne","Ylätason kentät: "+(r.roots[key].map(([p,n])=>p+" ("+n+")").join(", ")||"Ei tunnistettuja kenttiä"),"Askelkentät:");
     for(const [p,n] of r.shapes[key])lines.push(p+" ("+n+" tiedostoa)");
@@ -677,7 +702,7 @@ function diagnosisText(r){
 async function scanPolar(repairSportsOnly=false,activityOnly=false,diagnostic=false){
   if(!P||!deadlineCheck()||mutationBusy)return;
   const files=Array.from($("polarFiles").files||[]);if(!files.length)return;
-  const current=session,task={cancelled:false};polarTask=task;mutationBusy=true;polarPreview=null;
+  const current=session,task={cancelled:false};polarTask=task;mutationBusy=true;polarPreview=null;clearMonthCheck();
   const month=$("polarDiagMonth").value,year=$("polarYear").value;
   $("polarDiagMonth").disabled=true;$("polarYear").disabled=true;
   $("polarFiles").disabled=true;$("polarScan").disabled=true;$("polarCheckActivity").disabled=true;$("polarDiagnose").disabled=true;$("polarRepairSports").disabled=true;$("polarCancel").hidden=false;
@@ -706,9 +731,10 @@ async function scanPolar(repairSportsOnly=false,activityOnly=false,diagnostic=fa
     polarPreview={result,record:current.record};
     $("polarPreview").textContent=activityOnly?activityAudit(result,current.data,merged,month):polarSummary(result,merged.stats);
     $("polarPreview").hidden=false;
+    if(activityOnly){$("polarCopyDiagnosis").hidden=false;showMonthCheck(current.data,result,month)}
     const hasData=activityOnly?merged.stats.filled.steps>0:repairSportsOnly?merged.stats.sportUpdated>0:!!(result.daily.length||result.workouts.length);
     $("polarSave").hidden=!hasData;$("polarSave").disabled=!hasData;
-    $("polarProgressText").textContent=hasData?"Tiedostot luettu. Tallenna löytyneet tiedot.":repairSportsOnly?"Täydennettäviä lajeja ei löytynyt. Mitään ei tallennettu.":activityOnly?"Ei uusia tunnistettuja askelpäiviä. Mitään ei tallennettu.":"Yhtään tuettua tietuetta ei löytynyt. Mitään ei tallennettu.";
+    $("polarProgressText").textContent=hasData?"Tiedostot luettu. Tallenna löytyneet tiedot.":repairSportsOnly?"Täydennettäviä lajeja ei löytynyt. Mitään ei tallennettu.":activityOnly?(!$("polarMonthCheck").hidden?"Valmis. Vertaa ehdotettua kuukausisummaa Polar Flow'n lukuun.":"Ei uusia tunnistettuja askelpäiviä. Mitään ei tallennettu."):"Yhtään tuettua tietuetta ei löytynyt. Mitään ei tallennettu.";
   }catch(err){
     if(session===current)$("polarProgressText").textContent=task.cancelled?"Tarkistus keskeytetty. Mitään ei tallennettu.":"Tarkistus epäonnistui: "+(err?.message||"Tiedostoa ei voi lukea.");
   }finally{
@@ -722,6 +748,37 @@ $("polarRepairSports").addEventListener("click",()=>scanPolar(true));
 $("polarCheckActivity").addEventListener("click",()=>scanPolar(false,true));
 $("polarDiagnose").addEventListener("click",()=>scanPolar(false,false,true));
 $("polarCopyDiagnosis").addEventListener("click",async()=>{if(!deadlineCheck()||$("polarCopyDiagnosis").hidden)return;try{await navigator.clipboard.writeText($("polarPreview").textContent);if(session)toast("Tarkistustulos kopioitu.")}catch(_){if(session)toast("Kopiointi ei onnistunut. Voit valita tulostekstin käsin.")}});
+$("polarVerifyMonth").addEventListener("change",()=>{$("polarFlowTotal").value="";updateMonthEstimate()});
+$("polarFlowTotal").addEventListener("input",updateMonthEstimate);
+$("polarVerifySave").addEventListener("click",async()=>{
+  if(!deadlineCheck()||mutationBusy||!polarPreview)return;
+  const current=session,preview=polarPreview,month=$("polarVerifyMonth").value;
+  if(!V.sameRecord(current.record,preview.record)){clearPolarImport();toast("Tietokanta muuttui. Tarkista paketti uudelleen.");return}
+  const choice=currentMonthProposals(current.data,preview.result).find(r=>r.month===month&&r.eligible);
+  const input=$("polarFlowTotal").value.replace(/\s/g,"");
+  if(!choice||!/^\d+$/.test(input)||Number(input)!==choice.total)return;
+  if(!confirm("Tallennetaanko "+periodLabel(month)+" puuttuvat askeleet? Kuukausisumma vastaa antamaasi Polar Flow -lukua. Aiemmat askeleet säilyvät."))return;
+  if(session!==current||!deadlineCheck())return;
+  mutationBusy=true;
+  const controls=["polarVerifySave","polarVerifyMonth","polarFlowTotal","polarYear","polarFiles","polarDiagMonth","polarSave","polarScan","polarCheckActivity","polarDiagnose","polarRepairSports"];
+  for(const id of controls)$(id).disabled=true;
+  try{
+    const incoming={...preview.result,daily:[...preview.result.daily.filter(r=>r.date.startsWith(month+"-")),...choice.rows],workouts:[],sumProposals:[]};
+    const merged=P.previewMerge(current.data,incoming);
+    if(await saveData(merged.data,current)){
+      preview.record=current.record;const next=P.previewMerge(current.data,preview.result);
+      $("polarPreview").textContent=activityAudit(preview.result,current.data,next,$("polarDiagMonth").value);
+      showMonthCheck(current.data,preview.result,month);
+      $("polarSave").hidden=next.stats.filled.steps===0;
+      $("polarProgressText").textContent="Kuukausi "+periodLabel(month)+" täydennetty. Voit vahvistaa seuraavan kuukauden.";
+      toast("Kuukauden puuttuvat askeleet tallennettu.");
+    }
+  }catch(err){if(session===current)toast("Tallennus epäonnistui: "+(err?.message||"Tuntematon virhe."))}
+  finally{
+    mutationBusy=false;
+    if(session===current){for(const id of controls)$(id).disabled=false; $("polarSave").disabled=$("polarSave").hidden;updateMonthEstimate()}
+  }
+});
 $("polarSave").addEventListener("click",async()=>{
   if(!deadlineCheck()||mutationBusy||!polarPreview)return;
   const current=session,preview=polarPreview;

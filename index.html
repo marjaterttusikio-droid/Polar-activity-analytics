@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.3 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.4 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -142,6 +142,21 @@
     <section id="data" class="panel">
       <div class="section-heading"><div><p class="eyebrow">TIETOJEN HALLINTA</p><h2>Omat tiedot</h2></div></div>
       <article class="card storage-card"><div class="storage-icon">▣</div><div><strong>Tallennus tässä puhelimessa</strong><p class="muted">Tiedot tallennetaan salattuna tämän selaimen paikalliseen tietokantaan. Ne avataan lukemista varten vasta salasanalla.</p><span id="dbStatus" class="chip green">Paikallinen tietokanta alustetaan…</span></div></article>
+      <article class="card polar-import-card">
+        <h3>Tuo Polar-historiatiedot</h3>
+        <p class="muted">Valitse Polarilta ladattu ZIP-paketti tai useita purettuja JSON-tiedostoja. Tiedostot käsitellään vain tässä selaimessa. Vain tunnistetut aktiivisuus- ja harjoitusyhteenvedot voidaan tallentaa. Harjoitussuunnitelmat ja kuntotestit ohitetaan.</p>
+        <label class="file-btn">Valitse Polar ZIP / JSON<input id="polarFiles" type="file" accept=".zip,.json,application/zip,application/json" multiple></label>
+        <p id="polarFileInfo" class="muted">Ei valittua tiedostoa</p>
+        <div class="polar-actions">
+          <button id="polarScan" class="secondary-btn" disabled>Tarkista tiedostot</button>
+          <button id="polarCancel" class="text-btn" hidden>Keskeytä</button>
+        </div>
+        <progress id="polarProgress" hidden max="1" value="0" aria-label="Polar-tuonnin eteneminen"></progress>
+        <p id="polarProgressText" class="muted" role="status" aria-live="polite"></p>
+        <div id="polarPreview" hidden></div>
+        <button id="polarSave" class="primary-btn" hidden disabled>Tallenna salattuun tietokantaan</button>
+        <p class="fineprint">Pidä sovellus auki tarkistuksen ajan; käyttämättömyyslukitus toimii edelleen. Jos tuonti keskeytyy ennen tallennusta, vanhat tiedot säilyvät. Vain tunnistetut valmiit yhteenvedot tuodaan; puuttuva tieto ei ole nolla.</p>
+      </article>
       <article class="card">
         <h3>Tuo omia tietoja</h3>
         <p class="muted">Tuo salattu .polarbackup-tiedosto tai vanha JSON-varmuuskopio. Samalla päivämäärällä tai tunnuksella olevat tiedot päivittyvät. Uudet tuonnit eivät tallenna GPS-reittejä, kellonaikoja tai raakamittauksia.</p>
@@ -169,11 +184,12 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.3 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.4 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="reports.js"></script>
   <script src="vault.js"></script>
+  <script src="polar-import.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

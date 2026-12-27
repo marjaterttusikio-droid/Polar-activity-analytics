@@ -368,7 +368,7 @@ function clearRenderedData(){
   for(const id of ["homeDate","stepsValue","stepsGoal","minutesValue","caloriesValue","workoutValue","syncTitle","sourceChip","syncText","dbStatus","todayLabel","insightText","hoursNote","idleValue","idleNote","boutsValue","boutsNote","reportNotice","historyNotice","toast"])$(id).textContent="";
   $("stepsProgress").style.width="0%";$("toast").classList.remove("show");
   $("reportSource").value="local";$("historySource").value="local";
-  clearImport();
+  clearImport();clearPolarImport();
 }
 function lockVault(reason=""){
   epoch++;
@@ -554,6 +554,98 @@ $("clearBtn").addEventListener("click",async()=>{
   try{if(await saveData(emptyVault(),current))toast("Paikalliset tiedot tyhjennetty. Salasanasi säilyy.")}
   catch(err){if(session===current)toast(err.message)}
   finally{mutationBusy=false}
+});
+/* 2.4 archive scan + confirmation. Preview remains in RAM until save. */
+const P=window.PolarHistoryImport;
+let polarPreview=null,polarTask=null;
+function clearPolarImport(){
+  if(polarTask)polarTask.cancelled=true;
+  polarPreview=null;
+  $("polarFiles").value="";$("polarFiles").disabled=false;
+  $("polarFileInfo").textContent="Ei valittua tiedostoa";
+  $("polarProgress").hidden=true;$("polarProgressText").textContent="";
+  $("polarPreview").hidden=true;$("polarPreview").textContent="";
+  $("polarSave").hidden=true;$("polarSave").disabled=true;
+  $("polarScan").disabled=true;$("polarCancel").hidden=true;
+}
+function polarMergeBase(data){return {...data,daily:data.daily.filter(x=>!isDemo(x,"daily")),workouts:data.workouts.filter(x=>!isDemo(x,"workouts"))}}
+function polarSummary(result,stats){
+  const n=result.stats,c=n.coverage;
+  return [
+    "Tiedostoja tarkistettu: "+n.processed+" / "+n.total,
+    "Tunnistettuja päivätietueita: "+result.daily.length,
+    "Tunnistettuja harjoituksia: "+result.workouts.length,
+    "Uusia päiviä: "+stats.newDays+" · aiempia päiviä: "+stats.existingDays,
+    "Uusia harjoituksia: "+stats.newWorkouts+" · aiempia tunnuksia: "+stats.existingWorkouts,
+    "",
+    "Askelmittauksia: "+c.steps+" päivältä",
+    "Aktiivista aikaa: "+c.activeMinutes+" päivältä",
+    "Kokonaiskaloreita: "+c.totalCalories+" päivältä",
+    "Aktiivisia kaloreita: "+c.activeCalories+" päivältä",
+    "Harjoituksia ilman tuettua kestoa: "+n.missingDuration,
+    "",
+    "Ohitettuja harjoitussuunnitelmia: "+n.target+" · kuntotestejä: "+n.fitness,
+    "Muita tiedostoja: "+n.other+" · tuntemattomia rakenteita: "+n.unsupported,
+    "Lukuvirheitä tai kokorajan ylityksiä: "+n.errors,
+    "Päällekkäisiä tunnuksia tai päiviä paketissa: "+n.duplicates,
+    "Ristiriitaisia arvoja (aiempi arvo säilyy): "+(n.conflicts+stats.conflicts),
+    "",
+    "Vain tunnistetut yhteenvedot tallennetaan. Puuttuvia mittareita ei arvioida. Saman harjoituksen tunnistus eri vientipaketeista ei ole varmaa, jos tunniste muuttuu."
+  ].join("\n");
+}
+$("polarFiles").addEventListener("change",()=>{
+  if(!deadlineCheck()||mutationBusy){clearPolarImport();return}
+  polarPreview=null;$("polarPreview").hidden=true;$("polarPreview").textContent="";
+  $("polarSave").hidden=true;$("polarSave").disabled=true;$("polarProgress").hidden=true;$("polarProgressText").textContent="";
+  const files=Array.from($("polarFiles").files||[]);
+  const mb=files.reduce((sum,f)=>sum+f.size,0)/1e6;
+  $("polarFileInfo").textContent=files.length?files.length+" tiedostoa · "+Math.round(mb*10)/10+" Mt":"Ei valittua tiedostoa";
+  $("polarScan").disabled=!files.length;
+});
+$("polarCancel").addEventListener("click",()=>{if(polarTask)polarTask.cancelled=true;$("polarProgressText").textContent="Keskeytetään…"});
+$("polarScan").addEventListener("click",async()=>{
+  if(!P||!deadlineCheck()||mutationBusy)return;
+  const files=Array.from($("polarFiles").files||[]);if(!files.length)return;
+  const current=session,task={cancelled:false};polarTask=task;mutationBusy=true;polarPreview=null;
+  $("polarFiles").disabled=true;$("polarScan").disabled=true;$("polarCancel").hidden=false;
+  $("polarPreview").hidden=true;$("polarPreview").textContent="";$("polarSave").hidden=true;$("polarSave").disabled=true;
+  $("polarProgress").hidden=false;$("polarProgress").max=1;$("polarProgress").value=0;
+  $("polarProgressText").textContent="Luetaan tiedostoluetteloa…";
+  const alive=()=>!task.cancelled&&session===current&&deadlineCheck();
+  try{
+    const result=await P.scan(files,{alive,progress:n=>{
+      if(!alive())return;
+      $("polarProgress").max=Math.max(1,n.total);$("polarProgress").value=n.processed;
+      $("polarProgressText").textContent="Tarkistettu "+n.processed+" / "+n.total+" tiedostoa";
+    }});
+    if(!alive())return;
+    const merged=P.previewMerge(polarMergeBase(current.data),result);
+    polarPreview={result,record:current.record};
+    $("polarPreview").textContent=polarSummary(result,merged.stats);
+    $("polarPreview").hidden=false;
+    const hasData=!!(result.daily.length||result.workouts.length);
+    $("polarSave").hidden=!hasData;$("polarSave").disabled=!hasData;
+    $("polarProgressText").textContent=hasData?"Tarkistus valmis. Tarkista alla olevat määrät ennen tallennusta.":"Yhtään tuettua tietuetta ei löytynyt. Mitään ei tallennettu.";
+  }catch(err){
+    if(session===current)$("polarProgressText").textContent=task.cancelled?"Tarkistus keskeytetty. Mitään ei tallennettu.":"Tarkistus epäonnistui: "+(err?.message||"Tiedostoa ei voi lukea.");
+  }finally{
+    if(polarTask===task){polarTask=null;mutationBusy=false;
+      if(session===current){$("polarFiles").disabled=false;$("polarScan").disabled=false;$("polarCancel").hidden=true}
+    }
+  }
+});
+$("polarSave").addEventListener("click",async()=>{
+  if(!deadlineCheck()||mutationBusy||!polarPreview)return;
+  const current=session,preview=polarPreview;
+  if(!V.sameRecord(current.record,preview.record)){clearPolarImport();toast("Tietokanta muuttui. Tarkista paketti uudelleen.");return}
+  if(!confirm("Tallennetaanko tunnistetut Polar-yhteenvedot paikalliseen salattuun tietokantaan? Aikaisempia ristiriitaisia arvoja ei korvata."))return;
+  if(session!==current||!deadlineCheck())return;
+  mutationBusy=true;$("polarSave").disabled=true;$("polarScan").disabled=true;
+  try{
+    const merged=P.previewMerge(polarMergeBase(current.data),preview.result);
+    if(await saveData(merged.data,current)){clearPolarImport();toast("Polar-historiatiedot tallennettu salattuna.")}
+  }catch(err){if(session===current)toast("Tallennus epäonnistui: "+(err?.message||"Tuntematon virhe."))}
+  finally{mutationBusy=false;if(session===current&&polarPreview){$("polarSave").disabled=false;$("polarScan").disabled=false}}
 });
 async function initSecurity(){
   try{

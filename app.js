@@ -1,6 +1,7 @@
 let db;
 let deferredPrompt;
 
+// Legacy demo signatures: used only to exclude records from old backups.
 const sample = {
   settings: { source: "sample", lastUpdated: null },
   daily: [
@@ -20,12 +21,11 @@ const sample = {
 };
 
 function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
-function fmt(n){return Number(n||0).toLocaleString("fi-FI")}
 function dateLabel(date){return new Date(date+"T12:00:00").toLocaleDateString("fi-FI",{day:"numeric",month:"numeric"})}
 
 const R=window.PolarReports;
 let localDaily=[],localWorkouts=[],reportPeriod="month",reportSelection={};
-let reportReady=false,historyPeriod="year",historyReady=false;
+let historyPeriod="year";
 let homeDay=null,dayGesture=null;
 const $=id=>document.getElementById(id);
 const valid=R.number;
@@ -34,42 +34,16 @@ const duration=n=>n===null||n===undefined?"—":Math.floor(Math.round(n)/60)+" h
 function legacyDemoDaily(d){return sample.daily.some(x=>x.date===d.date&&x.steps===d.steps&&x.activeMinutes===d.activeMinutes&&x.calories===d.calories)}
 function legacyDemoWorkout(w){return sample.workouts.some(x=>x.id===w.id)}
 function isDemo(row,kind){return row.source==="sample"||row.source==="demo"||(!row.source&&(kind==="daily"?legacyDemoDaily(row):legacyDemoWorkout(row)))}
-const sampleDaily=sample.daily.map(d=>({...d,source:"sample",activeCalories:d.calories}));
-const demoReports=(()=>{
-  // Synthetic history for exploring comparison charts; never saved as personal records.
-  const end=R.localToday(),year=Number(end.slice(0,4)),daily=[],workouts=[];
-  for(const d of R.days((year-4)+"-01-01",end)){
-    const i=Number(d.slice(8)),m=Number(d.slice(5,7)),y=Number(d.slice(0,4));
-    const steps=5200+(i*1379+m*311+y*173)%6800;
-    const activeMinutes=42+(i*19+m*7)%105,activeCalories=190+(i*43+m*13)%580;
-    daily.push({date:d,steps,activeMinutes,activeCalories,totalCalories:1720+activeCalories,source:"sample"});
-    if(i%Math.max(2,5-(y-(year-4)))===0){workouts.push({id:"synthetic-"+d,date:d,sport:["Kävely","Juoksu","Pyöräily","Kuntosali"][(i+m)%4],durationMin:25+(i*7+m)%65,source:"sample"})}
-  }
-  for(const d of sampleDaily){const pos=daily.findIndex(x=>x.date===d.date);if(pos>=0)daily[pos]={...daily[pos],...d};}
-  const known=new Set(sample.workouts.map(w=>w.date));
-  return {daily,workouts:[...workouts.filter(w=>!known.has(w.date)),...sample.workouts.filter(w=>w.date<=end)]};
-})();
 function render(){
   if(!session?.data)return;
   const daily=session.data.daily.filter(x=>R.validDate(x.date)).sort((a,b)=>a.date.localeCompare(b.date));
   const workouts=session.data.workouts.filter(x=>R.validDate(x.date)).sort((a,b)=>b.date.localeCompare(a.date));
   localDaily=daily.filter(x=>!isDemo(x,"daily"));
   localWorkouts=workouts.filter(x=>!isDemo(x,"workouts"));
-  const settings=session.data.settings.find(x=>x.key==="app")||{};
-  const isSample=!localDaily.length&&!localWorkouts.length;
-  const shownW=isSample?sample.workouts:localWorkouts;
   renderHomeDay();
-  $("syncTitle").textContent=isSample?"Esimerkkitiedot käytössä":"Omat tuodut tiedot";
-  $("syncText").textContent=settings.lastUpdated?"Viimeisin tuonti: "+new Date(settings.lastUpdated).toLocaleString("fi-FI")+" · Ei suoraa Polar-yhteyttä":"Polar-yhteyttä ei ole vielä liitetty.";
   $("dbStatus").textContent="Salattu paikallinen tietokanta käytössä";
-  $("todayLabel").textContent=new Date().toLocaleDateString("fi-FI",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
-  renderWorkouts(shownW);
-  if(!reportReady){reportReady=true}
-  $("reportSource").value=isSample?"demo":"local";
+  renderWorkouts(localWorkouts);
   setupReportDates();renderReport();
-  if(!historyReady){historyReady=true;$("historySource").value=isSample?"demo":"local"}
-  else if(isSample)$("historySource").value="demo";
-  else $("historySource").value="local";
   renderHistory();
 }
 // Calendar navigation uses civil dates; DST and month/year boundaries do not skip days.
@@ -84,21 +58,19 @@ function homeBounds(){
   return {today,first:dates.reduce((a,b)=>a<b?a:b,today),hasData:dates.length>0};
 }
 function renderHomeDay(){
-  const {today,first,hasData}=homeBounds();
+  const {today,first}=homeBounds();
   const day=homeDay&&homeDay>=first&&homeDay<=today?homeDay:today;
   homeDay=day===today?null:day;
   const daily=localDaily.find(r=>r.date===day);
   const ws=localWorkouts.filter(w=>w.date===day);
   const steps=valid(daily?.steps),hasRecord=!!daily||ws.length>0;
-  $("homeDate").textContent=(day===today?"TÄNÄÄN · ":"")+new Date(day+"T12:00:00").toLocaleDateString("fi-FI",{weekday:"long",day:"numeric",month:"numeric",year:"numeric"});
+  $("homeDate").textContent=(day===today?"Tänään · ":"")+new Date(day+"T12:00:00").toLocaleDateString("fi-FI",{weekday:"long",day:"numeric",month:"numeric",year:"numeric"});
   $("dayPicker").min=first;$("dayPicker").max=today;$("dayPicker").value=day;
   $("dayPrev").disabled=day<=first;$("dayNext").disabled=day>=today;
   $("dayToday").disabled=day===today;
-  $("sourceChip").textContent=hasData?"Tuodut tiedot":"Ei omia tietoja";
   $("dayStatus").textContent=!hasRecord?"Ei tallennettuja tietoja tälle päivälle.":day===today?"Tämän päivän tiedot voivat vielä täydentyä.":"";
   $("stepsValue").textContent=display(steps);
-  $("stepsGoal").textContent=steps===null?"Ei mittausta":Math.min(100,Math.round(steps/10000*100))+" % tavoitteesta";
-  $("stepsProgress").style.width=(steps===null?0:Math.min(100,steps/10000*100))+"%";
+  $("stepsNote").textContent=steps===null?"Ei mittausta":"";
   $("workoutValue").textContent=hasRecord?String(ws.length):"—";
   const ds=ws.map(w=>valid(w.durationMin)).filter(v=>v!==null);
   $("dayWorkoutNote").textContent=ws.length?ds.length?"Kesto: "+duration(ds.reduce((a,b)=>a+b,0))+(ds.length<ws.length?" (vajaa)":""):"Kesto ei tiedossa":hasRecord?"Ei kirjattuja harjoituksia":"Ei tietoa";
@@ -142,34 +114,70 @@ $("daySwipeArea").addEventListener("touchend",e=>{
 },{passive:true});
 function renderWeekly(rows){
   const max=Math.max(10000,...rows.map(x=>valid(x.steps)??0));
-  $("weeklyChart").setAttribute("aria-label",rows.map(d=>dateLabel(d.date)+": "+(d.steps===null?"ei tietoa":display(d.steps,"askelta"))).join(", "));
-  $("weeklyChart").innerHTML=rows.map(d=>{
-    const v=valid(d.steps),label=dateLabel(d.date)+": "+(v===null?"Ei tietoa":display(v,"askelta"));
-    return '<div class="bar-col" title="'+escapeHtml(label)+'">'+(v===null?'<span class="bar-missing">—</span>':'<div class="bar" style="height:'+Math.max(1,v/max*100)+'%"></div>')+'<small>'+dateLabel(d.date)+'</small></div>';
+  const rough=max/4,power=10**Math.floor(Math.log10(rough));
+  const tick=[1,2,2.5,5,10].find(n=>n*power>=rough)*power,topValue=tick*4;
+  const W=360,H=190,L=61,T=12,Rt=6,B=33,plotW=W-L-Rt,plotH=H-T-B;
+  const y=v=>T+plotH*(1-v/topValue),dx=plotW/Math.max(1,rows.length);
+  const label=v=>escapeHtml(Number(v).toLocaleString("fi-FI"));
+  const grid=Array.from({length:5},(_,i)=>'<line x1="'+L+'" x2="'+(W-Rt)+'" y1="'+y(i*tick)+'" y2="'+y(i*tick)+'" stroke="#dbe4e9"/><text x="'+(L-5)+'" y="'+(y(i*tick)+4)+'" text-anchor="end">'+label(i*tick)+'</text>').join("");
+  const bars=rows.map((d,i)=>{
+    const v=valid(d.steps),x=L+dx*(i+.5),title=escapeHtml(dateLabel(d.date)+": "+(v===null?"Ei tietoa":display(v,"askelta")));
+    const marker=v===null?'<text x="'+x+'" y="'+(y(0)-5)+'" text-anchor="middle" class="step-missing">—</text>':v===0?'<circle cx="'+x+'" cy="'+y(0)+'" r="2.5" fill="#168d75"/>':'<rect x="'+(x-dx*.29)+'" y="'+y(v)+'" width="'+(dx*.58)+'" height="'+(y(0)-y(v))+'" rx="2" fill="#168d75"/>';
+    return '<g><title>'+title+'</title>'+marker+'<text x="'+x+'" y="'+(H-13)+'" text-anchor="middle">'+escapeHtml(dateLabel(d.date))+'</text></g>';
   }).join("");
+  $("weeklyChart").setAttribute("aria-label","Askelmäärän asteikko 0–"+topValue+". "+rows.map(d=>dateLabel(d.date)+": "+(d.steps===null?"ei tietoa":display(d.steps,"askelta"))).join(", "));
+  $("weeklyChart").innerHTML='<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'+grid+bars+'</svg>';
+}
+// ISO week: Monday through Sunday, with the ISO week-year from Thursday.
+function weekInfo(day){
+  const d=new Date(day+"T00:00:00Z");
+  const start=shiftDay(day,-((d.getUTCDay()+6)%7)),end=shiftDay(start,6);
+  const thursday=shiftDay(start,3),year=Number(thursday.slice(0,4));
+  const week=Math.floor((Date.parse(thursday)-Date.parse(year+"-01-01"))/604800000)+1;
+  return {start,end,week,year};
 }
 function renderWorkouts(rows){
   const icons={"Kävely":"🚶","Juoksu":"🏃","Pyöräily":"🚴","Uinti":"🏊"};
-  document.getElementById("workoutList").innerHTML=rows.length?rows.map(w=>`<article class="workout-item"><div class="sport-icon">${Object.hasOwn(icons,w.sport)?icons[w.sport]:"🏅"}</div><div><strong>${escapeHtml(w.sport||"Tuntematon laji")}</strong><small>${dateLabel(w.date)} · ${display(valid(w.durationMin),"min")}</small></div><div class="workout-meta"><b>${valid(w.distanceKm)!==null?display(w.distanceKm,"km"):""}</b><small>${valid(w.avgHr)!==null?`Keskisyke ${display(w.avgHr)}`:""}</small></div></article>`).join(""):'<article class="card"><p class="muted">Harjoituksia ei vielä ole. Tuo tiedot tai lisää Polar-yhteys myöhemmin.</p></article>';
+  if(!rows.length){$("workoutList").innerHTML='<article class="card"><p class="muted">Ei tallennettuja harjoituksia. Voit tuoda tiedot Omat tiedot -osiosta.</p></article>';return}
+  const groups=new Map();
+  for(const w of [...rows].filter(w=>R.validDate(w.date)).sort((a,b)=>b.date.localeCompare(a.date))){
+    const info=weekInfo(w.date);
+    if(!groups.has(info.start))groups.set(info.start,{...info,rows:[]});
+    groups.get(info.start).rows.push(w);
+  }
+  $("workoutList").innerHTML=[...groups.values()].map((g,i)=>{
+    const known=g.rows.map(w=>valid(w.durationMin)).filter(v=>v!==null);
+    const total=known.length?duration(known.reduce((a,b)=>a+b,0))+(known.length<g.rows.length?" (vajaa)":""):"Kesto ei tiedossa";
+    const list=g.rows.map(w=>`<article class="workout-item"><div class="sport-icon">${Object.hasOwn(icons,w.sport)?icons[w.sport]:"🏅"}</div><div><strong>${escapeHtml(w.sport||"Tuntematon laji")}</strong><small>${dateLabel(w.date)} · ${display(valid(w.durationMin),"min")}</small></div>${valid(w.distanceKm)!==null||valid(w.avgHr)!==null?`<div class="workout-meta"><b>${valid(w.distanceKm)!==null?display(w.distanceKm,"km"):""}</b><small>${valid(w.avgHr)!==null?"Keskisyke "+display(w.avgHr):""}</small></div>`:""}</article>`).join("");
+    return '<details class="workout-week"'+(i===0?' open':'')+'><summary><span><strong>Viikko '+g.week+' / '+g.year+'</strong><small>'+niceDate(g.start)+' – '+niceDate(g.end)+'</small></span><span class="week-total">'+g.rows.length+' kpl<small>'+total+'</small></span></summary><div class="week-workouts">'+list+'</div></details>';
+  }).join("");
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function switchTab(name){
-  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
-  document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===name));
+  const isReport=name==="reports-month"||name==="reports-year";
+  if(isReport){
+    reportPeriod=name==="reports-year"?"year":"month";
+    $("reportHeading").textContent=reportPeriod==="year"?"Vuosiraportti":"Kuukausiraportti";
+    setupReportDates();renderReport();
+  }
+  document.querySelectorAll(".tab").forEach(b=>{
+    const active=b.dataset.tab===name;
+    b.classList.toggle("active",active);b.setAttribute("aria-current",active?"page":"false");
+  });
+  document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===(isReport?"reports":name)));
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
-document.getElementById("syncBtn").addEventListener("click",()=>toast("Polar-yhteys ei ole vielä käytössä. Voit tuoda JSON-varmuuskopion."));
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;document.getElementById("installBtn").hidden=false});
 document.getElementById("installBtn").addEventListener("click",async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();deferredPrompt=null;document.getElementById("installBtn").hidden=true});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
 
 
-function sourceData(){return $("reportSource").value==="demo"?demoReports:{daily:localDaily,workouts:localWorkouts}}
+function sourceData(){return {daily:localDaily,workouts:localWorkouts}}
 function periodLabel(key){
   return key.length===4?key:new Date(key+"-01T12:00:00").toLocaleDateString("fi-FI",{month:"long",year:"numeric"});
 }
 function selectionState(){
-  const key=$("reportSource").value+"-"+reportPeriod;
+  const key=reportPeriod;
   return reportSelection[key]??(reportSelection[key]={selected:null,comparison:null,auto:true,mode:"matched"});
 }
 function setupReportDates(){
@@ -194,109 +202,67 @@ function setupReportDates(){
   $("compareMode").value=state.mode;
   state.selected=selected;state.comparison=comparison;
 }
-document.querySelectorAll(".report-period").forEach(b=>b.addEventListener("click",()=>{
-  reportPeriod=b.dataset.period;
-  document.querySelectorAll(".report-period").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",String(x===b))});
-  setupReportDates();renderReport();
-}));
 $("reportDate").addEventListener("change",()=>{selectionState().selected=$("reportDate").value;setupReportDates();renderReport()});
 $("compareDate").addEventListener("change",()=>{
   const state=selectionState();state.comparison=$("compareDate").value;state.auto=false;$("compareAuto").checked=false;renderReport();
 });
 $("compareAuto").addEventListener("change",()=>{selectionState().auto=$("compareAuto").checked;setupReportDates();renderReport()});
 $("compareMode").addEventListener("change",()=>{selectionState().mode=$("compareMode").value;renderReport()});
-$("reportSource").addEventListener("change",()=>{setupReportDates();renderReport()});
 function niceDate(d){return d.split("-").reverse().join(".")}
 function metricValue(f,n,avg=false){return f.unit==="min"&&!avg?duration(n):display(n,f.unit)}
-function coverage(f,m){
-  if(f.avg)return m.n+"/"+m.expected+" mittauspäivää";
-  if(f.key==="count")return "Kirjatut suoritukset; kattavuus tuntematon";
-  return m.n+"/"+m.expected+" harjoituksesta kesto tiedossa";
-}
 function delta(f,a,b,avg=false){
   const c=R.change(a,b);if(!c)return "—";
   const sign=c.absolute>0?"+":c.absolute<0?"−":"";
   const absolute=sign+metricValue(f,Math.abs(c.absolute),avg);
   return absolute+(c.percent===null?" · % ei laskettavissa":" · "+(c.percent>0?"+":"")+display(c.percent,"%"));
 }
-const comparisonColors=["#168d75","#4779b8"];
-function comparisonLegend(names){
-  return '<div class="comparison-legend">'+names.map((name,i)=>'<span><i class="compare-dot '+(i===0?"selected-dot":"comparison-dot")+'"></i>'+escapeHtml(name)+'</span>').join("")+'</div>';
-}
-function chart(f,bucketsA,bucketsB,avg,names){
-  const toSeries=buckets=>buckets.map(b=>({label:b.label,detail:b.detail,value:avg?b[f.key].avg:b[f.key].total,cover:coverage(f,b[f.key])}));
-  const series=[toSeries(bucketsA),toSeries(bucketsB)],length=Math.max(...series.map(s=>s.length));
-  const legend=comparisonLegend(names);
-  const known=series.flat().filter(p=>p.value!==null);if(!known.length)return legend+'<p class="muted chart-empty">Ei mittaustietoja kummaltakaan ajalta.</p>';
-  const max=Math.max(1,...known.map(p=>p.value)),W=440,H=210,left=66,right=12,top=16,bottom=37,pw=W-left-right,ph=H-top-bottom;
-  const dx=pw/Math.max(1,length),x=i=>left+dx*(i+.5),y=v=>top+ph*(1-v/max);
-  const grid=[0,.25,.5,.75,1].map(t=>'<line x1="'+left+'" y1="'+y(max*t)+'" x2="'+(W-right)+'" y2="'+y(max*t)+'" stroke="#e4eaf0"/><text x="'+(left-6)+'" y="'+(y(max*t)+4)+'" text-anchor="end">'+escapeHtml(display(max*t))+'</text>').join("");
-  let shapes="";
-  series.forEach((items,k)=>{
-    let last=null;const color=comparisonColors[k];
-    items.forEach((v,i)=>{
-      const xx=x(i);if(v.value===null){last=null;return;}
-      if(f.chart==="bar"){
-        const bx=xx+(k===0?-dx*.37:dx*.03),bw=dx*.34;
-        if(v.value===0)shapes+='<circle cx="'+(bx+bw/2)+'" cy="'+y(0)+'" r="2" fill="'+color+'"/>';
-        else shapes+='<rect x="'+bx+'" y="'+y(v.value)+'" width="'+bw+'" height="'+Math.max(1,ph*(v.value/max))+'" rx="1" fill="'+color+'"/>';
-      }else{
-        if(last!==null)shapes+='<line x1="'+last.x+'" y1="'+last.y+'" x2="'+xx+'" y2="'+y(v.value)+'" stroke="'+color+'" stroke-width="2.5"'+(k===1?' stroke-dasharray="5 3"':'')+'/>';
-        shapes+='<circle cx="'+xx+'" cy="'+y(v.value)+'" r="2.8" fill="'+color+'"/>';last={x:xx,y:y(v.value)};
-      }
-    });
-  });
-  const labels=Array.from({length},(_,i)=>{
-    const show=length<=12?(length<10||i%2===0||i===length-1):(i===0||i===length-1||(i+1)%5===0);
-    return show?'<text x="'+x(i)+'" y="'+(H-13)+'" text-anchor="middle">'+escapeHtml(series[0][i]?.label||series[1][i]?.label||"")+'</text>':"";
-  }).join("");
-  const cell=v=>v?'<td>'+display(v.value)+'<small>'+escapeHtml(v.detail)+' · '+escapeHtml(v.cover)+'</small></td>':'<td>—<small>Ei kuulu jaksoon</small></td>';
-  const rows=Array.from({length},(_,i)=>'<tr><th>'+escapeHtml(series[0][i]?.label||series[1][i]?.label||"")+'</th>'+cell(series[0][i])+cell(series[1][i])+'</tr>').join("");
-  return legend+'<svg class="report-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escapeHtml(f.label+' '+f.unit+' – '+names.join(" ja "))+'">'+grid+shapes+labels+'</svg><details><summary>Näytä kuvaajan arvot</summary><div class="report-table"><table><thead><tr><th>Ajankohta</th><th>'+escapeHtml(names[0])+' ('+f.unit+')</th><th>'+escapeHtml(names[1])+' ('+f.unit+')</th></tr></thead><tbody>'+rows+'</tbody></table></div></details>';
+function reportChange(f,later,earlier,avg=false,comparable=true){
+  if(!comparable)return '<small class="period-change no-change">Muutos: — (vajaa)</small>';
+  const c=R.change(later,earlier);
+  if(!c)return '<small class="period-change no-change">Muutos: —</small>';
+  const trend=c.absolute>0?"up":c.absolute<0?"down":"same";
+  return '<small class="period-change '+trend+'">Muutos: '+escapeHtml(delta(f,later,earlier,avg))+'</small>';
 }
 function renderReport(){
   const key=$("reportDate").value,compareKey=$("compareDate").value;if(!key||!compareKey)return;
-  const {daily,workouts}=sourceData(),ranges=R.compareRanges(reportPeriod,key,compareKey,R.localToday(),$("compareMode").value);
+  const {daily,workouts}=sourceData();
+  if(!daily.length&&!workouts.length){$("reportNotice").textContent="";$("reportContent").innerHTML='<article class="card"><p>Ei vielä omia tietoja. Tuo Polar-tiedot Omat tiedot -osiosta.</p></article>';return}
+  const ranges=R.compareRanges(reportPeriod,key,compareKey,R.localToday(),$("compareMode").value);
   const r=ranges.selected,q=ranges.comparison;
   const a=R.summarize(daily,workouts,r.start,r.end),b=R.summarize(daily,workouts,q.start,q.end);
-  const names=[periodLabel(key),periodLabel(compareKey)],headA=escapeHtml(names[0]),headB=escapeHtml(names[1]);
-  const demo=$("reportSource").value==="demo";
-  $("reportNotice").textContent=(demo?"ESIMERKKIDATA – kuvitteelliset luvut, eivät Polar-mittauksia. ":"Omat tuodut tiedot – alkuperää ei ole vahvistettu Polarista. ")+(ranges.aligned?"Keskeneräinen jakso: molempien jaksojen rajaus samaan kalenterikohtaan. Nykyinen päivä voi vielä täydentyä.":ranges.ongoing?"Keskeneräinen jakso: kaikki käytettävissä olevat päivät; jaksot voivat olla eri pituiset. Nykyinen päivä voi vielä täydentyä.":"Vertailu valittujen kokonaisten kalenterijaksojen välillä.")+(key===compareKey?" Valittu ja vertailtava ajanjakso ovat samat.":"");
-  const bucketsA=R.buckets(reportPeriod,r,daily,workouts),bucketsB=R.buckets(reportPeriod,q,daily,workouts),month=reportPeriod==="month";
-  let html='<article class="card report-overview"><div class="comparison-periods"><div><span class="compare-dot selected-dot"></span><strong>'+headA+'</strong><small>Valittu · '+niceDate(r.start)+' – '+niceDate(r.end)+'</small><small>Päivätietoja '+a.recorded+'/'+a.dates.length+' päivältä</small></div><div><span class="compare-dot comparison-dot"></span><strong>'+headB+'</strong><small>Vertailu · '+niceDate(q.start)+' – '+niceDate(q.end)+'</small><small>Päivätietoja '+b.recorded+'/'+b.dates.length+' päivältä</small></div></div><p class="muted">Puuttuvat tiedot eivät ole nollia. Päiväkeskiarvo lasketaan vain päivistä, joilta kyseinen mittari on tallennettu.</p></article>';
-  html+='<h3 class="report-summary-heading">Yhteenveto: '+headA+'</h3><div class="report-grid">'+R.fields.map(f=>{const m=a.metrics[f.key];return '<article class="metric-card report-metric"><span>'+f.label+'</span><strong>'+metricValue(f,m.total)+'</strong><small>'+(f.avg?'Päiväkeskiarvo: '+metricValue(f,m.avg,true)+'<br>':'')+escapeHtml(coverage(f,m))+'</small></article>'}).join("")+'</div>';
-  html+='<article class="card"><h3>Ajanjaksojen vertailu</h3><p class="muted">'+headA+' verrattuna ajanjaksoon '+headB+'. Kokonaismäärien muutosta näytetään päivämittareissa vain, kun molemmat jaksot sisältävät kaikki mittauspäivät. Kirjattujen harjoitusten vertailu ei takaa täydellistä harjoitushistoriaa.</p><div class="report-table comparison-table"><table><thead><tr><th>Mittari</th><th class="selected-heading">'+headA+'<small>Valittu</small></th><th class="comparison-heading">'+headB+'<small>Vertailu</small></th><th>Muutos</th></tr></thead><tbody>';
+  const periods=[{key,range:r,data:a,role:"Valittu"},{key:compareKey,range:q,data:b,role:"Vertailu"}].sort((x,y)=>x.key.localeCompare(y.key));
+  const [older,newer]=periods, same=older.key===newer.key;
+  $("reportNotice").textContent=(ranges.aligned?"Keskeneräiset jaksot rajattu samaan kalenterikohtaan.":ranges.ongoing?"Keskeneräinen jakso: käytettävissä olevat päivät. Jaksot voivat olla eri pituiset.":"")+(same?" Sama ajanjakso valittu.":"");
+  const periodHead=p=>'<div class="period-column-head '+(p.role==="Valittu"?"selected":"comparison")+'"><strong>'+escapeHtml(periodLabel(p.key))+'</strong><small>'+p.role+' · '+niceDate(p.range.start)+' – '+niceDate(p.range.end)+'</small><small>Päivätietoja '+p.data.recorded+'/'+p.data.dates.length+' pv</small></div>';
+  let html='<article class="card compact-report"><h3>Ajanjaksojen vertailu</h3><div class="period-pair period-heads">'+periodHead(older)+periodHead(newer)+'</div>';
+  // Calendar order remains unchanged even when the selection is reversed.
   for(const f of R.fields){
-    const c=a.metrics[f.key],p=b.metrics[f.key];
-    const totalsComparable=f.avg?c.n===c.expected&&p.n===p.expected:f.key==="durationMin"?c.n===c.expected&&p.n===p.expected:true;
-    html+='<tr><th>'+f.label+' yhteensä</th><td>'+metricValue(f,c.total)+'</td><td>'+metricValue(f,p.total)+'</td><td>'+(totalsComparable?delta(f,c.total,p.total):"— (vajaa)")+'</td></tr>';
-    if(f.avg)html+='<tr><th>'+f.label+' / päivä</th><td>'+metricValue(f,c.avg,true)+'<small>'+c.n+'/'+c.expected+' pv</small></td><td>'+metricValue(f,p.avg,true)+'<small>'+p.n+'/'+p.expected+' pv</small></td><td>'+delta(f,c.avg,p.avg,true)+'</td></tr>';
-  }
-  html+='</tbody></table></div><p class="fineprint">Muutos = valittu miinus vertailu. Prosenttimuutos lasketaan vertailujakson arvosta. Eri pituisissa jaksoissa kokonaismäärät eivät ole suoraan suhteutettuja päivien määrään; käytä myös päiväkeskiarvoja. Jos kattavuus poikkeaa, tulkitse keskiarvojen muutosta varoen.</p></article>';
-  html+='<article class="card"><h3>Harjoitukset lajeittain</h3><p class="muted">Kirjattujen harjoitusten määrä ja kokonaiskesto. Tuntematon kesto jätetään pois summasta.</p>';
-  const sports=new Set([...a.sports,...b.sports].map(x=>x.name));
-  if(!sports.size)html+='<p class="muted">Ei kirjattuja harjoituksia kummallakaan jaksolla.</p>';
-  else{
-    html+='<div class="report-table"><table><thead><tr><th>Laji</th><th class="selected-heading">'+headA+'<small>Määrä / kesto</small></th><th class="comparison-heading">'+headB+'<small>Määrä / kesto</small></th><th>Muutos</th></tr></thead><tbody>';
-    const sportPairs=[...sports].map(name=>({name,x:a.sports.find(s=>s.name===name),y:b.sports.find(s=>s.name===name)}));
-    const countField=R.fields.find(f=>f.key==="count"),durationField=R.fields.find(f=>f.key==="durationMin");
-    for(const {name,x,y} of sportPairs){
-      const cell=s=>s?display(s.count,"kpl")+"<small>"+duration(s.duration)+(s.known<s.count?" · vajaa":"")+"</small>":"—";
-      const cd=delta(countField,x?.count??null,y?.count??null),dd=x&&y&&x.known===x.count&&y.known===y.count?delta(durationField,x.duration,y.duration):"—";
-      html+='<tr><th>'+escapeHtml(name)+'</th><td>'+cell(x)+'</td><td>'+cell(y)+'</td><td>'+cd+'<small>'+dd+'</small></td></tr>';
+    const old=older.data.metrics[f.key],recent=newer.data.metrics[f.key];
+    for(const avg of f.avg?[false,true]:[false]){
+      const oldValue=avg?old.avg:old.total,newValue=avg?recent.avg:recent.total;
+      const title=f.key==="steps"?(avg?"Askeleet / päivä":"Askeleet yhteensä"):f.label;
+      const comparable=avg||f.key==="count"||(old.n===old.expected&&recent.n===recent.expected);
+      const note=m=>f.avg?m.n+'/'+m.expected+' mittauspäivää':f.key==="durationMin"?m.n+'/'+m.expected+' kestot tiedossa':"Kirjatut suoritukset";
+      const change=reportChange(f,newValue,oldValue,avg,comparable);
+      html+='<div class="comparison-metric"><h4>'+title+'</h4><div class="period-pair"><div class="period-value earlier-value"><strong>'+metricValue(f,oldValue,avg)+'</strong><small>'+note(old)+'</small></div><div class="period-value later-value"><strong>'+metricValue(f,newValue,avg)+'</strong><small>'+note(recent)+'</small>'+(!same?change:'')+'</div></div></div>';
     }
-    html+='</tbody></table></div>';
-    for(const [prop,title,formatter] of [["count","Harjoituskerrat",v=>display(v,"kpl")],["duration","Harjoitteluaika",duration]]){
-      const max=Math.max(1,...sportPairs.flatMap(({x,y})=>[x?.[prop]??0,y?.[prop]??0]));
-      html+='<h4 class="sport-subheading">'+title+'</h4>'+comparisonLegend(names)+'<div class="sport-bars">'+sportPairs.map(({name,x,y})=>'<div class="sport-pair"><strong>'+escapeHtml(name)+'</strong>'+[x,y].map((s,i)=>'<div class="sport-pair-row"><div class="sport-track"><i style="width:'+((s?.[prop]??0)/max*100)+'%;background:'+comparisonColors[i]+'"></i></div><span>'+formatter(s?.[prop]??null)+(prop==="duration"&&s&&s.known<s.count?" (vajaa)":"")+'</span></div>').join("")+'</div>').join("")+'</div>';
+  }
+  html+='<p class="fineprint">Muutos: uudempi − vanhempi. Vajaita summia ei verrata. Keskiarvo vain mitatuilta päiviltä. — = ei tietoa. Harjoitukset ovat kirjattuja suorituksia; kattavuus tuntematon.</p></article>';
+  html+='<article class="card compact-report"><h3>Harjoitukset lajeittain</h3>';
+  const names=[...new Set([...older.data.sports,...newer.data.sports].map(x=>x.name))].sort((x,y)=>x.localeCompare(y,"fi"));
+  if(!names.length)html+='<p class="muted">Ei kirjattuja harjoituksia kummallakaan jaksolla.</p>';
+  else{
+    html+='<div class="period-pair period-heads">'+periodHead(older)+periodHead(newer)+'</div>';
+    const countField=R.fields.find(f=>f.key==="count"),durationField=R.fields.find(f=>f.key==="durationMin");
+    for(const name of names){
+      const sportValue=p=>p.data.sports.find(x=>x.name===name)??(p.data.metrics.count.total!==null?{count:0,duration:0,known:0}:null);
+      const o=sportValue(older),n=sportValue(newer);
+      const value=s=>s?'<strong>'+display(s.count,"kpl")+'</strong><small>'+duration(s.duration)+(s.known<s.count?" · vajaa":"")+'</small>':'<strong>—</strong><small>Ei kirjattuja suorituksia</small>';
+      const changes=same?"":reportChange(countField,n?.count??null,o?.count??null)+reportChange(durationField,n?.duration??null,o?.duration??null,false,!!o&&!!n&&o.known===o.count&&n.known===n.count);
+      html+='<div class="comparison-metric"><h4>'+escapeHtml(name)+'</h4><div class="period-pair"><div class="period-value earlier-value">'+value(o)+'</div><div class="period-value later-value">'+value(n)+changes+'</div></div></div>';
     }
   }
   html+='</article>';
-  for(const f of R.fields){
-    const avg=!month&&f.avg;
-    html+='<article class="card"><h3>'+f.label+' '+(month?"päivittäin":"kuukausittain")+'</h3><p class="muted">'+(avg?"Kuukauden päiväkeskiarvo":"Kokonaismäärä ajankohdassa")+' · '+f.unit+' · Aukko = ei tietoa tai ei kuulu jaksoon</p>'+chart(f,bucketsA,bucketsB,avg,names)+'</article>';
-    if(avg)html+='<article class="card"><h3>'+f.label+' – kuukausittaiset kokonaismäärät</h3><p class="muted">'+f.unit+' · Vain tallennetut arvot</p>'+chart(f,bucketsA,bucketsB,false,names)+'</article>';
-  }
   $("reportContent").innerHTML=html;
 }
 
@@ -306,7 +272,7 @@ document.querySelectorAll(".history-period").forEach(button=>button.addEventList
   document.querySelectorAll(".history-period").forEach(b=>{b.classList.toggle("active",b===button);b.setAttribute("aria-pressed",String(b===button))});
   renderHistory();
 }));
-["historySource","historyMeasure","historyWide"].forEach(id=>$(id).addEventListener("change",renderHistory));
+["historyMeasure","historyWide"].forEach(id=>$(id).addEventListener("change",renderHistory));
 function historyLabel(key){return key.length===4?key:key.slice(5)+"/"+key.slice(0,4)}
 function historyValue(f,m,avg){
   const n=avg?m.avg:m.total;
@@ -360,26 +326,19 @@ function historyChart(f,periods,avg,wide){
   return legend+'<div class="history-chart-scroll"><svg class="report-chart history-chart" '+(wide?'style="width:'+W+'px;max-width:none"':'')+' viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escapeHtml(f.label+' '+unit+' – kaikki '+(monthly?"kuukaudet":"vuodet"))+'">'+grid+shapes+labels+'</svg></div>'+table;
 }
 function renderHistory(){
-  const demo=$("historySource").value==="demo",avg=$("historyMeasure").value==="avg",wide=$("historyWide").checked;
-  const {daily,workouts}=demo?demoReports:{daily:localDaily,workouts:localWorkouts};
-  const h=R.historySeries(historyPeriod,daily,workouts),monthly=historyPeriod==="month";
-  $("historyNotice").textContent=demo?"ESIMERKKIDATA – kuvitteelliset luvut, eivät Polar-mittauksia.":"Omat tuodut tiedot – alkuperää ei ole vahvistettu Polarista.";
-  if(!h.periods.length){$("historyContent").innerHTML='<article class="card"><h3>Ei vielä omia tietoja</h3><p class="muted">Tuo tietoja Omat tiedot -välilehdeltä tai valitse esimerkkidata nähdäksesi kehitysnäkymän.</p></article>';return}
-  const periods=h.periods,summary=h.overall,missing=periods.filter(p=>!p.hasRows).length;
+  const avg=$("historyMeasure").value==="avg",wide=$("historyWide").checked;
+  // Development is always based on the user's own imported records.
+  const h=R.historySeries(historyPeriod,localDaily,localWorkouts),monthly=historyPeriod==="month";
+  if(!h.periods.length){$("historyContent").innerHTML='<article class="card"><h3>Ei vielä omia tietoja</h3><p class="muted">Tuo Polar-tiedot Omat tiedot -välilehdeltä.</p></article>';return}
+  const periods=h.periods;
   const fields=["count","durationMin","steps"].map(key=>R.fields.find(f=>f.key===key));
-  let html='<article class="card history-overview"><h3>Koko tallennettu historia</h3><p class="history-dates">'+niceDate(h.first)+' – '+niceDate(h.last)+'</p><p class="muted">'+periods.length+' '+(monthly?"kuukautta":"vuotta")+' · Päivätietoja '+summary.recorded+' päivältä'+(missing?' · '+missing+' tyhjää '+(monthly?"kuukautta":"vuotta"):'')+'. Tyhjä jakso ei tarkoita nollaa. Keskeneräinen ajanjakso sisältää tiedot tähän päivään asti.</p></article>';
-  html+='<div class="report-grid">'+fields.map(f=>{
-    const m=summary.metrics[f.key];
-    return '<article class="metric-card report-metric"><span>'+f.label+' yhteensä</span><strong>'+metricValue(f,m.total)+'</strong><small>'+(f.avg?'Päiväkeskiarvo: '+metricValue(f,m.avg,true)+'<br>'+m.n+' mittauspäivää':escapeHtml(coverage(f,m)))+'</small></article>';
-  }).join("")+'</div>';
-  html+='<p class="muted history-chart-intro">Kaaviot ovat aikajärjestyksessä vanhimmasta uusimpaan. Harjoitusten määrä ja kesto kuvaavat vain kirjattuja suorituksia; nolla tarkoittaa nollaa kirjattua, ei varmasti nollaa liikuntaa. Vajaat päivämittaukset ja keskeneräiset jaksot on merkitty oranssilla. Käytä päiväkeskiarvoja eripituisten jaksojen rinnakkaiseen tulkintaan.</p>';
+  let html='<p class="muted history-chart-intro">Vajaat mittaukset ja keskeneräiset jaksot on merkitty oranssilla. Aukko tarkoittaa puuttuvaa tietoa.</p>';
   for(const f of fields){
     const showAvg=avg&&f.avg;
     const label=f.label+(showAvg?" / päivä":"")+(monthly?" – kuukausittain":" – vuosittain");
     const help=showAvg?"Keskiarvo vain mitatuilta päiviltä":f.key==="count"?"Kirjatut harjoitukset":f.key==="durationMin"?"Tallennettujen kestojen summa":"Tallennettujen arvojen summa";
     html+='<article class="card"><h3>'+escapeHtml(label)+'</h3><p class="muted">'+help+' · '+historyUnit(f,showAvg)+' · Aukko = ei tietoa</p>'+historyChart(f,periods,showAvg,wide)+'</article>';
   }
-  html+='<article class="card"><h3>Kaikki '+(monthly?"kuukaudet":"vuodet")+' taulukkona</h3><p class="muted">Kokonaismäärät tai päiväkeskiarvot valintasi mukaan. Vieritä taulukkoa sivusuunnassa.</p><div class="report-table history-table"><table><thead><tr><th>Ajanjakso</th>'+fields.map(f=>'<th>'+escapeHtml(f.label)+'<small>'+(avg&&f.avg?"Päiväkeskiarvo":"Yhteensä")+'</small></th>').join("")+'</tr></thead><tbody>'+periods.map(p=>'<tr><th>'+escapeHtml(periodLabel(p.key))+(p.ongoing?'<small>Keskeneräinen</small>':'')+'</th>'+fields.map(f=>{const showAvg=avg&&f.avg,m=p.metrics[f.key];return '<td>'+metricValue(f,showAvg?m.avg:m.total,showAvg)+'<small>'+escapeHtml(historyMetricNote(f,p))+'</small></td>'}).join("")+'</tr>').join("")+'</tbody></table></div></article>';
   $("historyContent").innerHTML=html;
 }
 
@@ -414,12 +373,11 @@ function clearImport(){
   $("importPasswordRow").hidden=true;$("importBtn").disabled=true;
 }
 function clearRenderedData(){
-  localDaily=[];localWorkouts=[];reportSelection={};reportReady=false;historyReady=false;homeDay=null;dayGesture=null;
+  localDaily=[];localWorkouts=[];reportSelection={};homeDay=null;dayGesture=null;
   $("dayPicker").value="";$("dayPicker").min="";$("dayPicker").max="";$("weeklyChart").setAttribute("aria-label","");
   for(const id of ["weeklyChart","workoutList","reportContent","historyContent","reportDate","compareDate"])$(id).innerHTML="";
-  for(const id of ["homeDate","dayStatus","dayWorkoutNote","weekRange","stepsValue","stepsGoal","workoutValue","syncTitle","sourceChip","syncText","dbStatus","todayLabel","insightText","reportNotice","historyNotice","toast"])$(id).textContent="";
-  $("stepsProgress").style.width="0%";$("toast").classList.remove("show");
-  $("reportSource").value="local";$("historySource").value="local";
+  for(const id of ["homeDate","dayStatus","dayWorkoutNote","weekRange","stepsValue","stepsNote","workoutValue","dbStatus","insightText","reportNotice","toast"])$(id).textContent="";
+  $("toast").classList.remove("show");
   clearImport();clearPolarImport();
 }
 function lockVault(reason=""){
@@ -622,36 +580,24 @@ function clearPolarImport(){
 }
 function polarMergeBase(data){return {...data,daily:data.daily.filter(x=>!isDemo(x,"daily")),workouts:data.workouts.filter(x=>!isDemo(x,"workouts"))}}
 function polarSummary(result,stats){
-  const n=result.stats,c=n.coverage;
-  if(result.repairSportsOnly)return [
-    "Paketista löytyi harjoituksia: "+result.workouts.length,
-    "Laji tunnistettiin: "+n.recognizedSports,
-    "Aiempiin harjoituksiin täydennettäviä lajeja: "+stats.sportUpdated,
-    "Harjoituksia, joille ei löytynyt aiempaa tunnusta: "+stats.unmatchedWorkouts,
-    "Lukuvirheitä: "+n.errors,
-    "Vain tunnistetut lajitiedot täydennetään. Harjoitusten määrä ja muut tiedot säilyvät."
-  ].join("\n");
-  return [
-    "Tiedostoja tarkistettu: "+n.processed+" / "+n.total,
-    "Tunnistettuja päivätietueita: "+result.daily.length,
+  const n=result.stats;
+  const lines=result.repairSportsOnly?[
     "Tunnistettuja harjoituksia: "+result.workouts.length,
-    "Uusia päiviä: "+stats.newDays+" · aiempia päiviä: "+stats.existingDays,
-    "Uusia harjoituksia: "+stats.newWorkouts+" · aiempia tunnuksia: "+stats.existingWorkouts,
-    "",
-    "Paketista löytyi:",
-    "Askelmittauksia: "+c.steps+" päivältä · täydennetään "+stats.filled.steps,
-    "Harjoituksia, joiden laji tunnistettiin: "+n.recognizedSports,
-    "Aiempiin harjoituksiin täydennettäviä lajeja: "+stats.sportUpdated,
-    "Harjoituksia ilman tuettua kestoa: "+n.missingDuration,
-    "",
-    "Ohitettuja harjoitussuunnitelmia: "+n.target+" · kuntotestejä: "+n.fitness,
-    "Muita tiedostoja: "+n.other+" · tuntemattomia rakenteita: "+n.unsupported,
-    "Lukuvirheitä tai kokorajan ylityksiä: "+n.errors,
-    "Päällekkäisiä tunnuksia tai päiviä paketissa: "+n.duplicates,
-    "Ristiriitaisia arvoja (aiempi arvo säilyy): "+(n.conflicts+stats.conflicts),
-    "",
-    "Vain tunnistetut yhteenvedot tallennetaan. Puuttuvia mittareita ei arvioida. Saman harjoituksen tunnistus eri vientipaketeista ei ole varmaa, jos tunniste muuttuu."
-  ].join("\n");
+    "Täydennettäviä lajeja: "+stats.sportUpdated,
+    ...(stats.unmatchedWorkouts?["Ei vastaavaa aiempaa harjoitusta: "+stats.unmatchedWorkouts]:[]),
+    "Muut harjoitustiedot säilyvät."
+  ]:[
+    "Uusia päiviä: "+stats.newDays,
+    "Askelmittauksia täydennetään: "+stats.filled.steps,
+    "Uusia harjoituksia: "+stats.newWorkouts,
+    "Täydennettäviä lajeja: "+stats.sportUpdated,
+    ...(n.missingDuration?["Harjoituksia ilman kestoa: "+n.missingDuration]:[]),
+    ...(n.unsupported?["Tunnistamattomia tiedostoja: "+n.unsupported]:[]),
+    ...((n.conflicts+stats.conflicts)?["Ristiriitaisia arvoja (aiempi säilyy): "+(n.conflicts+stats.conflicts)]:[]),
+    "Aiemmat tietueet säilyvät. Jos tunniste muuttuu, sama harjoitus voi tulla uudelleen."
+  ];
+  if(n.errors)lines.push("Lukuvirheitä tai liian suuria tiedostoja: "+n.errors);
+  return lines.join("\n");
 }
 $("polarFiles").addEventListener("change",()=>{
   if(!deadlineCheck()||mutationBusy){clearPolarImport();return}

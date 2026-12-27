@@ -72,8 +72,9 @@
       metrics[f.key]={total,avg:total===null?null:total/values.length,n:values.length,expected:dates.length};
     }
     const durations=w.map(x=>number(x.durationMin)).filter(x=>x!==null);
-    metrics.count={total:w.length?w.length:null,n:w.length,expected:null};
-    metrics.durationMin={total:durations.length?durations.reduce((a,b)=>a+b,0):null,n:durations.length,expected:w.length};
+    // Zero means zero recorded sessions in a period containing data; truly empty days remain unknown.
+    metrics.count={total:w.length?w.length:d.size?0:null,n:w.length,expected:null};
+    metrics.durationMin={total:durations.length?durations.reduce((a,b)=>a+b,0):(!w.length&&d.size?0:null),n:durations.length,expected:w.length};
     const sports=new Map();
     for(const item of w){
       const name=typeof item.sport==='string'&&item.sport.trim()?item.sport.trim():'Tuntematon laji';
@@ -108,22 +109,14 @@
     ds.forEach(row=>add(row,'daily'));ws.forEach(row=>add(row,'workouts'));
     const periods=[],lastKey=keyFor(period,last);
     let key=keyFor(period,first);
-    function withRecordedZero(s){
-      // A period with daily records but no exercise records has zero recorded
-      // exercises, not verified zero actual exercise. A wholly empty period is unknown.
-      if(s.recorded>0&&s.metrics.count.total===null){
-        s.metrics.count.total=0;s.metrics.durationMin.total=0;
-      }
-      return s;
-    }
     while(key<=lastKey){
       const r=range(period,key,today),g=grouped.get(key)||{daily:[],workouts:[]};
-      const s=withRecordedZero(summarize(g.daily,g.workouts,r.start,r.end));
+      const s=summarize(g.daily,g.workouts,r.start,r.end);
       periods.push({key,start:r.start,end:r.end,ongoing:r.end===today,hasRows:g.daily.length+g.workouts.length>0,metrics:s.metrics,recorded:s.recorded});
       const [y,m=1]=key.split('-').map(Number);
       key=keyFor(period,iso(period==='year'?date(y+1,0,1):date(y,m,1)));
     }
-    return {first,last,periods,overall:withRecordedZero(summarize(ds,ws,first,last))};
+    return {first,last,periods,overall:summarize(ds,ws,first,last)};
   }
   function change(current,previous){return current===null||previous===null?null:{absolute:current-previous,percent:previous===0?null:(current-previous)/previous*100}}
   const api={validDate,number,localToday,fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries};

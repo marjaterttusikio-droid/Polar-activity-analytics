@@ -364,7 +364,7 @@
     for(const row of incoming.workouts){
       const old=workouts.get(row.id);
       if(!old){if(incoming.repairSportsOnly){stats.unmatchedWorkouts++;continue;}stats.newWorkouts++;workouts.set(row.id,row);continue;}
-      stats.existingWorkouts++;const out={...old};
+      stats.existingWorkouts++;if(incoming.year&&!old.date?.startsWith(incoming.year+"-")){stats.conflicts++;continue}const out={...old};
       if(old.date===row.date&&improvesSport(old.sport,row.sport)){out.sport=row.sport;stats.sportUpdated++;}
       else if(!incoming.repairSportsOnly&&!unknownSport(row.sport)&&!unknownSport(old.sport)&&old.sport!==row.sport)stats.conflicts++;
       if(!incoming.repairSportsOnly)for(const k of ["durationMin","distanceKm","avgHr","maxHr"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null)out[k]=row[k];else if(old[k]!==row[k])stats.conflicts++}
@@ -373,7 +373,7 @@
     const settings=current.settings.filter(x=>x.key!=="app").concat({key:"app",source:"import",lastUpdated:new Date().toISOString()});
     return {data:{daily:[...daily.values()],workouts:[...workouts.values()],settings},stats};
   }
-  async function scan(files,{progress=()=>{},alive=()=>true,repairSportsOnly=false,activityOnly=false}={}){
+  async function scan(files,{progress=()=>{},alive=()=>true,repairSportsOnly=false,activityOnly=false,year=""}={}){
     const daily=new Map(),workouts=new Map(),activityDates=new Map(),sampleCandidates=new Map(),stats={total:0,processed:0,training:0,activity:0,target:0,fitness:0,other:0,unsupported:0,errors:0,duplicates:0,conflicts:0,missingDuration:0,recognizedSports:0,rawActivityFiles:0,ambiguousCaloriesFiles:0,ambiguousDurationFiles:0};
     function mark(day,status){
       if(!day)return;
@@ -384,8 +384,19 @@
     const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
     const all=[];
     for(const f of files){check(alive(),"Tuonti keskeytetty.");if(/\.zip$/i.test(f.name)){const es=await entries(f);for(const e of es)all.push({f,e})}else all.push({f,e:{name:f.name,kind:classify(f.name),direct:true}});check(all.length<=MAX_ENTRIES,"Enintään 30 000 tiedostoa tuontia kohden.")}
-    stats.total=all.length;progress({...stats});
-    for(const {f,e} of all){
+    year=String(year||"");
+    check(!year||(/^\d{4}$/.test(year)&&Number(year)>=1980&&Number(year)<=2100),"Virheellinen tarkistusvuosi.");
+    const inYear=d=>!year||(typeof d==="string"&&d.startsWith(year+"-"));
+    const relevant=e=>activityOnly?e.kind==="activity":repairSportsOnly?e.kind==="training":e.kind==="activity"||e.kind==="training";
+    stats.archiveEntries=all.length;stats.skippedYear=0;stats.skippedOther=0;stats.year=year;
+    const selected=year?all.filter(({e})=>{
+      if(!relevant(e)){stats.skippedOther++;return false}
+      const d=filenameDate(e.name);
+      if(d&&!inYear(d)){stats.skippedYear++;return false}
+      return true;
+    }):all;
+    stats.total=selected.length;progress({...stats});
+    for(const {f,e} of selected){
       check(alive(),"Tuonti keskeytetty.");
       if((activityOnly&&e.kind!=="activity")||(e.kind!=="training"&&(repairSportsOnly||e.kind!=="activity"))){stats[e.kind]++}
       else{
@@ -400,20 +411,21 @@
           if(e.kind==="training"){
             const row=await workout(data,e.name);
             if(!row)stats.unsupported++;
+            else if(!inYear(row.date)){}
             else if(workouts.has(row.id))stats.duplicates++;
             else{workouts.set(row.id,row);if(row.durationMin===undefined)stats.missingDuration++;if(!unknownSport(row.sport))stats.recognizedSports++}
           }else{
             const parsed=activityRows(data,e.name,stats);
             const candidate=stepSeries(data,e.name);
-            if(candidate){
+            if(candidate&&inYear(candidate.date)){
               const prev=sampleCandidates.get(candidate.date);
               if(!sampleCandidates.has(candidate.date))sampleCandidates.set(candidate.date,candidate);
               else if(!prev||prev.shape!==candidate.shape||prev.sum!==candidate.sum||prev.cumulative!==candidate.cumulative||prev.reference!==candidate.reference)sampleCandidates.set(candidate.date,null);
             }
-            const dates=new Set([...parsed.dates,...parsed.rows.map(r=>r.date)]),stepDates=new Set(parsed.rows.filter(r=>r.steps!==undefined).map(r=>r.date));
+            const dates=new Set([...parsed.dates,...parsed.rows.map(r=>r.date)].filter(inYear)),stepDates=new Set(parsed.rows.filter(r=>r.steps!==undefined&&inYear(r.date)).map(r=>r.date));
             for(const day of dates){if(day!==fileDay)mark(day,"file");mark(day,"read");if(!stepDates.has(day))mark(day,"noSteps")}
             if(!parsed.rows.length)stats.unsupported++;
-            for(const row of parsed.rows){const old=daily.get(row.date);if(old)stats.duplicates++;daily.set(row.date,mergeDaily(old,row,stats))}
+            for(const row of parsed.rows.filter(r=>inYear(r.date))){const old=daily.get(row.date);if(old)stats.duplicates++;daily.set(row.date,mergeDaily(old,row,stats))}
 
           }
         }catch(_){if(!alive())fail("Tuonti keskeytetty.");stats.errors++;if(fileDay)mark(fileDay,"errors")}
@@ -423,7 +435,7 @@
     }
     check(alive(),"Tuonti keskeytetty.");
     if(!repairSportsOnly)calibratedSamples(sampleCandidates,daily,stats);
-    const result={daily:activityOnly?[...daily.values()].filter(r=>r.steps!==undefined).map(r=>({date:r.date,steps:r.steps,source:"import",...(r.stepsMethod==="samples-validated"?{stepsMethod:r.stepsMethod}:{})})):[...daily.values()],workouts:[...workouts.values()],stats,repairSportsOnly,activityOnly,activityDates:[...activityDates.values()].sort((a,b)=>a.date.localeCompare(b.date))};
+    const result={daily:activityOnly?[...daily.values()].filter(r=>r.steps!==undefined).map(r=>({date:r.date,steps:r.steps,source:"import",...(r.stepsMethod==="samples-validated"?{stepsMethod:r.stepsMethod}:{})})):[...daily.values()],workouts:[...workouts.values()],stats,year,repairSportsOnly,activityOnly,activityDates:[...activityDates.values()].sort((a,b)=>a.date.localeCompare(b.date))};
     stats.coverage=Object.fromEntries(["steps","activeMinutes","totalCalories","activeCalories"].map(k=>[k,result.daily.filter(r=>r[k]!==undefined).length]));
     return result;
   }

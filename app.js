@@ -578,10 +578,16 @@ function polarSummary(result,stats){
     "Uusia päiviä: "+stats.newDays+" · aiempia päiviä: "+stats.existingDays,
     "Uusia harjoituksia: "+stats.newWorkouts+" · aiempia tunnuksia: "+stats.existingWorkouts,
     "",
-    "Askelmittauksia: "+c.steps+" päivältä",
-    "Aktiivista aikaa: "+c.activeMinutes+" päivältä",
-    "Kokonaiskaloreita: "+c.totalCalories+" päivältä",
-    "Aktiivisia kaloreita: "+c.activeCalories+" päivältä",
+    "Paketista löytyi:",
+    "Askelmittauksia: "+c.steps+" päivältä · täydennetään "+stats.filled.steps,
+    "Aktiivista aikaa: "+c.activeMinutes+" päivältä · täydennetään "+stats.filled.activeMinutes,
+    "Kokonaiskaloreita: "+c.totalCalories+" päivältä · täydennetään "+stats.filled.totalCalories,
+    "Aktiivisia kaloreita: "+c.activeCalories+" päivältä · täydennetään "+stats.filled.activeCalories,
+    "",
+    "Tiedostoja, joissa oli raakamittauskenttiä: "+n.rawActivityFiles,
+    "Kalorikenttiä ilman varmaa merkitystä: "+n.ambiguousCaloriesFiles+" tiedostossa",
+    "Aktiivisen ajan yksikkö epäselvä: "+n.ambiguousDurationFiles+" tiedostossa",
+    ...(!c.activeMinutes||!c.totalCalories||!c.activeCalories?["Polar ei välttämättä sisällytä laskettuja aktiivisuus- ja kaloriyhteenvetoja tähän vientipakettiin. Viiva raporteissa tarkoittaa puuttuvaa tietoa, ei nollaa."]:[]),
     "Harjoituksia ilman tuettua kestoa: "+n.missingDuration,
     "",
     "Ohitettuja harjoitussuunnitelmia: "+n.target+" · kuntotestejä: "+n.fitness,
@@ -625,7 +631,7 @@ $("polarScan").addEventListener("click",async()=>{
     $("polarPreview").hidden=false;
     const hasData=!!(result.daily.length||result.workouts.length);
     $("polarSave").hidden=!hasData;$("polarSave").disabled=!hasData;
-    $("polarProgressText").textContent=hasData?"Tarkistus valmis. Tarkista alla olevat määrät ennen tallennusta.":"Yhtään tuettua tietuetta ei löytynyt. Mitään ei tallennettu.";
+    $("polarProgressText").textContent=hasData?"Tiedostot luettu. Tallenna löytyneet tiedot.":"Yhtään tuettua tietuetta ei löytynyt. Mitään ei tallennettu.";
   }catch(err){
     if(session===current)$("polarProgressText").textContent=task.cancelled?"Tarkistus keskeytetty. Mitään ei tallennettu.":"Tarkistus epäonnistui: "+(err?.message||"Tiedostoa ei voi lukea.");
   }finally{

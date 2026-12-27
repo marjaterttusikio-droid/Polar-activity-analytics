@@ -87,38 +87,111 @@
     if(avg!==null&&avg>0)r.avgHr=avg;if(max!==null&&max>0)r.maxHr=max;
     return r;
   }
-  function activity(o,name){
-    if(!object(o))return null;
-    const day=first(date(o.date),date(o.activityDate),filenameDate(name));if(!day)return null;
-    if(o.hasData===false)return null;
-    // Only obvious daily summary fields: never convert raw MET, GPS, or
-    // unlabelled calories into Polar's algorithm-derived results.
-    const s=object(o.summary)?o.summary:object(o.activitySummary)?o.activitySummary:o;
-    const sources=[s,o];
-    const get=(keys,max)=>first(...sources.flatMap(x=>keys.map(k=>num(x[k],max))));
+  // Only documented/explicit field meanings and units are accepted.
+  // Normalized key names cover camelCase, snake_case and hyphenated variants.
+  const keyName=k=>k.toLowerCase().replace(/[-_ ]/g,"");
+  const numberValue=(v,max)=>{
+    if(typeof v==="string"&&/^\d{1,12}(?:\.\d{1,9})?$/.test(v))v=Number(v);
+    return num(v,max);
+  };
+  const names={
+    steps:new Set(["steps","stepcount","totalsteps","activesteps"]),
+    minutes:new Set(["activeminutes","activetimeminutes","activedurationminutes","dailyactiveminutes","totalactiveminutes","activetimemin","activedurationmin"]),
+    seconds:new Set(["activetimeseconds","activedurationseconds","dailyactivetimeseconds","activetimesec","activedurationsec"]),
+    milliseconds:new Set(["activetimemillis","activetimemilliseconds","activetimems","activedurationmillis","activedurationmilliseconds","activedurationms"]),
+    duration:new Set(["activetime","activeduration","dailyactivetime","dailyactiveduration","totalactivetime"]),
+    total:new Set(["totalcalories","totalkilocalories","totalkcal","totalenergykcal","totalenergykilocalories","totalcalorieskcal","totalenergyexpenditurekcal","dailytotalcalories"]),
+    active:new Set(["activecalories","activekilocalories","activekcal","activeenergykcal","activeenergykilocalories","activecalorieskcal","activeenergyexpenditurekcal","dailyactivecalories"]),
+    ambiguous:new Set(["calories","kilocalories","kcal","energy","energyexpenditure","energycalories","calorieburn"]),
+    raw:new Set(["activityinfos","activityinfolist","activitysamples","metsamples","mets","stepsamples","activitiesperdevice","activityzones","activityclass","activityclasses","samples"])
+  };
+  const summaryWrappers=new Set(["summary","activitysummary","dailyactivitysummary","dailysummary","dayactivitysummary","activity","dailyactivity","activitydata","data","dailydata","day"]);
+  function namedDate(o){return first(date(o?.date),date(o?.activityDate),date(o?.activity_date),date(o?.dailyDate),date(o?.dayDate));}
+  function scopes(o,day){
+    const out=[],queue=[{node:o,depth:0}],seen=new Set();
+    while(queue.length&&out.length<24){
+      const {node,depth}=queue.shift();if(!object(node)||seen.has(node)||node.hasData===false)continue;seen.add(node);
+      const explicit=namedDate(node);if(explicit&&day&&explicit!==day)continue;
+      out.push(node);
+      if(depth<3)for(const [k,v] of Object.entries(node))if(summaryWrappers.has(keyName(k))&&object(v)&&queue.length<24)queue.push({node:v,depth:depth+1});
+    }
+    return out;
+  }
+  function typedDuration(v){
+    const iso=isoMinutes(v);if(iso!==null)return iso<=1440?iso:null;
+    if(!object(v))return null;
+    const value=numberValue(v.value,86400000),unit=typeof v.unit==="string"?v.unit.toLowerCase():null;
+    if(value===null)return null;
+    const factor={minute:1,minutes:1,min:1,second:1/60,seconds:1/60,s:1/60,millisecond:1/60000,milliseconds:1/60000,ms:1/60000,hour:60,hours:60,h:60}[unit];
+    return typeof factor==="number"?num(value*factor,1440):null;
+  }
+  function typedKcal(v){
+    if(!object(v))return numberValue(v,30000);
+    const unit=typeof v.unit==="string"?v.unit.toLowerCase():null;
+    return ["kcal","kilocalorie","kilocalories"].includes(unit)?numberValue(v.value,30000):null;
+  }
+  function selectValues(values){const unique=[...new Set(values.filter(x=>x!==null))];return unique.length===1?unique[0]:null;}
+  function activity(o,name,stats){
+    if(!object(o)||o.hasData===false)return null;
+    const nestedDates=[...new Set(scopes(o,null).map(namedDate).filter(Boolean))];
+    if(!namedDate(o)&&nestedDates.length>1)return null;
+    const initial=first(namedDate(o),nestedDates[0],filenameDate(name));
+    // The documented V3 daily summary explicitly defines calories as total.
+    const v3=typeof o.start_time==="string"&&typeof o.end_time==="string"&&typeof o.active_duration==="string"&&Object.hasOwn(o,"active_calories")&&Object.hasOwn(o,"calories")&&date(o.start_time)===date(o.end_time);
+    const day=initial||(v3?date(o.start_time):null);if(!day)return null;
+    if(v3&&date(o.start_time)!==day)return null;
+    const list=scopes(o,day),values={steps:[],activeMinutes:[],totalCalories:[],activeCalories:[]},flags={raw:false,unlabelledCalories:false,unknownDurationUnit:false};
+    for(const src of list){
+      for(const [key,value] of Object.entries(src)){
+        const k=keyName(key);
+        if(names.steps.has(k))values.steps.push(numberValue(value,250000));
+        else if(names.minutes.has(k))values.activeMinutes.push(numberValue(value,1440));
+        else if(names.seconds.has(k)){const n=numberValue(value,86400);values.activeMinutes.push(n===null?null:n/60);}
+        else if(names.milliseconds.has(k)){const n=numberValue(value,86400000);values.activeMinutes.push(n===null?null:n/60000);}
+        else if(names.duration.has(k)){const n=typedDuration(value);values.activeMinutes.push(n);if(n===null&&value!==null&&value!==undefined)flags.unknownDurationUnit=true;}
+        else if(names.total.has(k))values.totalCalories.push(typedKcal(value));
+        else if(names.active.has(k))values.activeCalories.push(typedKcal(value));
+        else if(names.ambiguous.has(k)){
+          if(v3&&src===o&&key==="calories")values.totalCalories.push(numberValue(value,30000));
+          else if(value!==null&&value!==undefined)flags.unlabelledCalories=true;
+        }else if(names.raw.has(k)&&value!==null&&value!==undefined)flags.raw=true;
+      }
+    }
     const r={date:day,source:"import"};
-    const steps=get(["steps","stepCount","totalSteps","activeSteps","active-steps"],250000);
-    const active=first(get(["activeMinutes","activeTimeMinutes"],1440),...sources.map(x=>{const n=num(x.activeTimeSeconds,86400);return n===null?null:n/60}),...sources.map(x=>{const n=isoMinutes(x.activeTime);return n!==null&&n<=1440?n:null}));
-    const total=get(["totalCalories","totalKiloCalories","totalKcal"],30000),cal=get(["activeCalories","activeKiloCalories","activeKcal","active-calories"],30000);
-    if(steps!==null)r.steps=steps;if(active!==null)r.activeMinutes=active;
-    if(total!==null)r.totalCalories=total;if(cal!==null&&(total===null||cal<=total))r.activeCalories=cal;
+    for(const [k,v] of Object.entries(values)){
+      const n=selectValues(v);
+      if(n!==null)r[k]=n;
+      else if(v.filter(x=>x!==null).length>1&&stats)stats.conflicts++;
+    }
+    if(r.activeCalories!==undefined&&r.totalCalories!==undefined&&r.activeCalories>r.totalCalories){
+      delete r.activeCalories;if(stats)stats.conflicts++;
+    }
+    if(stats){
+      if(flags.raw)stats.rawActivityFiles++;
+      if(flags.unlabelledCalories&&r.totalCalories===undefined)stats.ambiguousCaloriesFiles++;
+      if(flags.unknownDurationUnit&&r.activeMinutes===undefined)stats.ambiguousDurationFiles++;
+    }
     return Object.keys(r).length>2?r:null;
   }
   function mergeDaily(old,row,stats){
     if(!old)return row;const out={...old};
     for(const k of ["steps","activeMinutes","totalCalories","activeCalories"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null)out[k]=row[k];else if(old[k]!==row[k])stats.conflicts++}
+    if(out.totalCalories!==undefined&&out.activeCalories!==undefined&&out.activeCalories>out.totalCalories){
+      if(old.totalCalories===undefined||old.totalCalories===null){delete out.totalCalories;stats.conflicts++;}
+      if(old.activeCalories===undefined||old.activeCalories===null){delete out.activeCalories;stats.conflicts++;}
+    }
     return out;
   }
   function previewMerge(current,incoming){
-    const stats={newDays:0,newWorkouts:0,existingDays:0,existingWorkouts:0,conflicts:0};
+    const stats={newDays:0,newWorkouts:0,existingDays:0,existingWorkouts:0,conflicts:0,filled:{steps:0,activeMinutes:0,totalCalories:0,activeCalories:0}};
     const daily=new Map(current.daily.map(x=>[x.date,x])),workouts=new Map(current.workouts.map(x=>[x.id,x]));
-    for(const row of incoming.daily){const old=daily.get(row.date);stats[old?"existingDays":"newDays"]++;daily.set(row.date,mergeDaily(old,row,stats))}
+    for(const row of incoming.daily){const old=daily.get(row.date);stats[old?"existingDays":"newDays"]++;const merged=mergeDaily(old,row,stats);for(const k of Object.keys(stats.filled))if(merged[k]!==undefined&&merged[k]!==null&&(old?.[k]===undefined||old?.[k]===null))stats.filled[k]++;daily.set(row.date,merged)}
     for(const row of incoming.workouts){const old=workouts.get(row.id);stats[old?"existingWorkouts":"newWorkouts"]++;if(!old)workouts.set(row.id,row);else{const out={...old};for(const k of ["sport","durationMin","distanceKm","avgHr","maxHr"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null)out[k]=row[k];else if(old[k]!==row[k])stats.conflicts++}workouts.set(row.id,out)}}
     const settings=current.settings.filter(x=>x.key!=="app").concat({key:"app",source:"import",lastUpdated:new Date().toISOString()});
     return {data:{daily:[...daily.values()],workouts:[...workouts.values()],settings},stats};
   }
   async function scan(files,{progress=()=>{},alive=()=>true}={}){
-    const daily=new Map(),workouts=new Map(),stats={total:0,processed:0,training:0,activity:0,target:0,fitness:0,other:0,unsupported:0,errors:0,duplicates:0,conflicts:0,missingDuration:0};
+    const daily=new Map(),workouts=new Map(),stats={total:0,processed:0,training:0,activity:0,target:0,fitness:0,other:0,unsupported:0,errors:0,duplicates:0,conflicts:0,missingDuration:0,rawActivityFiles:0,ambiguousCaloriesFiles:0,ambiguousDurationFiles:0};
     const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
     const all=[];
     for(const f of files){check(alive(),"Tuonti keskeytetty.");if(/\.zip$/i.test(f.name)){const es=await entries(f);for(const e of es)all.push({f,e})}else all.push({f,e:{name:f.name,kind:classify(f.name),direct:true}});check(all.length<=MAX_ENTRIES,"Enintään 30 000 tiedostoa tuontia kohden.")}
@@ -139,7 +212,7 @@
             else if(workouts.has(row.id))stats.duplicates++;
             else{workouts.set(row.id,row);if(row.durationMin===undefined)stats.missingDuration++}
           }else{
-            const row=activity(data,e.name);
+            const row=activity(data,e.name,stats);
             if(!row)stats.unsupported++;
             else{const old=daily.get(row.date);if(old)stats.duplicates++;daily.set(row.date,mergeDaily(old,row,stats))}
           }

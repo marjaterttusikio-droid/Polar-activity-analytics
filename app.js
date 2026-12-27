@@ -335,7 +335,7 @@ function renderHistory(){
 /* 2.3 security controller. All live user records exist only in the unlocked
    session. Persisted state is a single authenticated encrypted vault. */
 const V=window.PolarVault;
-const IDLE_MS=3*60*1000;
+const IDLE_MS=15*60*1000;
 let session=null,vaultExists=false,securityReady=false,authBusy=false,mutationBusy=false,epoch=0,lastActivity=0,idleTimer=null;
 let channel=null;
 try{if(typeof BroadcastChannel!=="undefined"){channel=new BroadcastChannel("polar-vault-2.3");channel.onmessage=()=>{if(session||authBusy)lockVault("Tietokanta muuttui toisessa välilehdessä. Avaa sovellus uudelleen.");refreshLockState()}}}catch(_){}

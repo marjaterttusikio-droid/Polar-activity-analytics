@@ -10,12 +10,12 @@
     {key:'steps',label:'Askeleet',unit:'askelta',avg:true,chart:'bar'},
     {key:'activeMinutes',label:'Aktiivinen aika',unit:'min',avg:true,chart:'line'},
     {key:'totalCalories',label:'Kokonaiskalorit',unit:'kcal',avg:true,chart:'line'},
-    {key:'activeCalories',label:'Aktiiviset kalorit',unit:'kcal',avg:true,chart:'line'},
     {key:'count',label:'Kirjatut harjoitukset',unit:'kpl',avg:false,chart:'bar'},
     {key:'durationMin',label:'Harjoitusten kesto',unit:'min',avg:false,chart:'bar'}
   ];
   const fields=allFields.filter(f=>["steps","count","durationMin"].includes(f.key));
   const v4Fields=[
+    {key:"v4Goal",label:"Aktiivisuustavoite",unit:"%",avg:true,averageOnly:true,goal:true,chart:"line",v4:true},
     {key:'v4ActiveMin',label:'Aktiivinen aika (MET-arvio)',unit:'min',avg:true,chart:'line',v4:true},
     {key:'v4LightMin',label:'Kevyt aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true,metZone:true},
     {key:'v4ModerateMin',label:'Kohtalainen aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true,metZone:true},
@@ -24,8 +24,7 @@
     {key:'v4ClassModerateMin',label:'Kohtalainen aktiivisuus (Polar-luokka)',unit:'min',avg:true,chart:'line',v4:true,classZone:true},
     {key:'v4ClassVigorousMin',label:'Rasittava aktiivisuus (Polar-luokka)',unit:'min',avg:true,chart:'line',v4:true,classZone:true},
     {key:'v4MeanMet',label:'Keskimääräinen MET',unit:'MET',avg:true,averageOnly:true,chart:'line',v4:true},
-    {key:'v4TotalKcal',label:'Kokonaiskalorit (korjattu arvio)',unit:'kcal',avg:true,chart:'line',v4:true},
-    {key:'v4ActiveKcal',label:'Aktiiviset kalorit (arvio, mitattu aika)',unit:'kcal',avg:true,chart:'line',v4:true}
+    {key:'v4TotalKcal',label:'Kokonaiskalorit (korjattu arvio)',unit:'kcal',avg:true,chart:'line',v4:true}
   ];
   function range(period,key,today=localToday()){
     const [y,m=1]=key.split('-').map(Number);
@@ -116,6 +115,12 @@
       metrics[f.key]={total,avg:total===null?null:total/values.length,n:values.length,expected:dates.length};
     }
     for(const f of v4Fields){
+      if(f.goal){
+        const rows=dates.map(k=>d.get(k)).filter(r=>number(r?.v4Goal)!==null);
+        const avg=rows.length?rows.reduce((n,r)=>n+r.v4Goal,0)/rows.length:null;
+        metrics[f.key]={total:avg,avg,n:rows.length,expected:dates.length,estimated:rows.filter(r=>r.v4GoalEstimated).length,partial:rows.filter(r=>r.v4GoalEstimated&&r.v4GoalMinutes<1404).length};
+        continue;
+      }
       const timeKey=f.classZone?"v4ClassMinutes":"v4Minutes";
       const rows=dates.map(k=>d.get(k)).filter(r=>number(r?.[f.key])!==null&&number(r?.[timeKey])>0);
       const measured=rows.reduce((n,r)=>n+r[timeKey],0),fullDays=rows.filter(r=>r[timeKey]>=1440).length;
@@ -213,11 +218,16 @@
   // Require data on every civil day, plus >=97.5% temporal coverage.
   // Never extrapolate missing intervals, and continue to label their coverage.
   function v4Comparable(m){return !!m&&m.expected>0&&m.n===m.expected&&m.measured+1e-6>=m.expected*1440*.975}
+  function v4CoveragePercent(m){return m?.expected>0?Math.min(100,m.measured/(m.expected*1440)*100):null}
+  function classComparisonWarning(a,b){
+    if(!a?.n||!b?.n)return false;
+    return a.n<a.expected||b.n<b.expected||Math.abs(v4CoveragePercent(a)-v4CoveragePercent(b))>5+1e-8;
+  }
   function visibleV4Fields(metrics){
     const hasClasses=metrics.some(m=>v4Fields.some(f=>f.classZone&&m[f.key]?.n>0));
     return v4Fields.filter(f=>!(hasClasses&&f.metZone)&&metrics.some(m=>m[f.key]?.n>0));
   }
   function change(current,previous){return current===null||previous===null?null:{absolute:current-previous,percent:previous===0?null:(current-previous)/previous*100}}
-  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,v4Fields,v4Comparable,visibleV4Fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
+  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,v4Fields,v4Comparable,v4CoveragePercent,classComparisonWarning,visibleV4Fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
   if(typeof module!=='undefined')module.exports=api;else root.PolarReports=api;
 })(typeof window!=='undefined'?window:globalThis);

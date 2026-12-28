@@ -252,7 +252,6 @@
     milliseconds:new Set(["activetimemillis","activetimemilliseconds","activetimems","activedurationmillis","activedurationmilliseconds","activedurationms"]),
     duration:new Set(["activetime","activeduration","dailyactivetime","dailyactiveduration","totalactivetime"]),
     total:new Set(["totalcalories","totalkilocalories","totalkcal","totalenergykcal","totalenergykilocalories","totalcalorieskcal","totalenergyexpenditurekcal","dailytotalcalories"]),
-    active:new Set(["activecalories","activekilocalories","activekcal","activeenergykcal","activeenergykilocalories","activecalorieskcal","activeenergyexpenditurekcal","dailyactivecalories"]),
     ambiguous:new Set(["calories","kilocalories","kcal","energy","energyexpenditure","energycalories","calorieburn"]),
     raw:new Set(["activityinfos","activityinfolist","activitysamples","metsamples","mets","stepsamples","activitiesperdevice","activityzones","activityclass","activityclasses","samples"])
   };
@@ -309,7 +308,7 @@
     const v3=typeof o.start_time==="string"&&typeof o.end_time==="string"&&typeof o.active_duration==="string"&&Object.hasOwn(o,"active_calories")&&Object.hasOwn(o,"calories")&&date(o.start_time)===date(o.end_time);
     const day=initial||(v3?date(o.start_time):null);if(!day)return null;
     if(v3&&date(o.start_time)!==day)return null;
-    const list=scopes(o,day),values={steps:[],activeMinutes:[],totalCalories:[],activeCalories:[]},flags={raw:false,unlabelledCalories:false,unknownDurationUnit:false};
+    const list=scopes(o,day),values={steps:[],activeMinutes:[],totalCalories:[]},flags={raw:false,unlabelledCalories:false,unknownDurationUnit:false};
     for(const src of list){
       for(const [key,value] of Object.entries(src)){
         const k=keyName(key);
@@ -319,7 +318,6 @@
         else if(names.milliseconds.has(k)){const n=numberValue(value,86400000);values.activeMinutes.push(n===null?null:n/60000);}
         else if(names.duration.has(k)){const n=typedDuration(value);values.activeMinutes.push(n);if(n===null&&value!==null&&value!==undefined)flags.unknownDurationUnit=true;}
         else if(names.total.has(k))values.totalCalories.push(typedKcal(value));
-        else if(names.active.has(k))values.activeCalories.push(typedKcal(value));
         else if(names.ambiguous.has(k)){
           if(v3&&src===o&&key==="calories")values.totalCalories.push(numberValue(value,30000));
           else if(value!==null&&value!==undefined)flags.unlabelledCalories=true;
@@ -331,9 +329,6 @@
       const n=selectValues(v);
       if(n!==null)r[k]=n;
       else if(v.filter(x=>x!==null).length>1&&stats)stats.conflicts++;
-    }
-    if(r.activeCalories!==undefined&&r.totalCalories!==undefined&&r.activeCalories>r.totalCalories){
-      delete r.activeCalories;if(stats)stats.conflicts++;
     }
     if(stats){
       if(flags.raw)stats.rawActivityFiles++;
@@ -437,15 +432,11 @@
   }
   function mergeDaily(old,row,stats){
     if(!old)return row;const out={...old};
-    for(const k of ["steps","activeMinutes","totalCalories","activeCalories"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null){out[k]=row[k];if(k==="steps"&&["samples-validated","samples-month-checked","samples-estimated"].includes(row.stepsMethod))out.stepsMethod=row.stepsMethod;}else if(old[k]!==row[k])stats.conflicts++}
-    if(out.totalCalories!==undefined&&out.activeCalories!==undefined&&out.activeCalories>out.totalCalories){
-      if(old.totalCalories===undefined||old.totalCalories===null){delete out.totalCalories;stats.conflicts++;}
-      if(old.activeCalories===undefined||old.activeCalories===null){delete out.activeCalories;stats.conflicts++;}
-    }
+    for(const k of ["steps","activeMinutes","totalCalories"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null){out[k]=row[k];if(k==="steps"&&["samples-validated","samples-month-checked","samples-estimated"].includes(row.stepsMethod))out.stepsMethod=row.stepsMethod;}else if(old[k]!==row[k])stats.conflicts++}
     return out;
   }
   function previewMerge(current,incoming){
-    const stats={newDays:0,newWorkouts:0,existingDays:0,existingWorkouts:0,conflicts:0,sportUpdated:0,hrUpdated:0,unmatchedWorkouts:0,filled:{steps:0,activeMinutes:0,totalCalories:0,activeCalories:0}};
+    const stats={newDays:0,newWorkouts:0,existingDays:0,existingWorkouts:0,conflicts:0,sportUpdated:0,hrUpdated:0,unmatchedWorkouts:0,filled:{steps:0,activeMinutes:0,totalCalories:0}};
     const daily=new Map(current.daily.map(x=>[x.date,x])),workouts=new Map(current.workouts.map(x=>[x.id,x]));
     if(!incoming.repairSportsOnly)for(const row of incoming.daily){const old=daily.get(row.date);stats[old?"existingDays":"newDays"]++;const merged=mergeDaily(old,row,stats);for(const k of Object.keys(stats.filled))if(merged[k]!==undefined&&merged[k]!==null&&(old?.[k]===undefined||old?.[k]===null))stats.filled[k]++;daily.set(row.date,merged)}
     for(const row of incoming.workouts){
@@ -534,7 +525,7 @@
     if(activityOnly)result.sumProposals=[...sampleCandidates.values()]
       .filter(r=>r&&r.reference===null&&r.sum!==null&&daily.get(r.date)?.steps===undefined)
       .map(r=>({date:r.date,steps:r.sum,source:"import",stepsMethod:"samples-estimated"}));
-    stats.coverage=Object.fromEntries(["steps","activeMinutes","totalCalories","activeCalories"].map(k=>[k,result.daily.filter(r=>r[k]!==undefined).length]));
+    stats.coverage=Object.fromEntries(["steps","activeMinutes","totalCalories"].map(k=>[k,result.daily.filter(r=>r[k]!==undefined).length]));
     return result;
   }
   // Read-only schema inspection. Record only path shapes and per-file counts.

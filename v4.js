@@ -105,18 +105,22 @@
       const total=steps.reduce((n,x)=>n+x.n,0),minutes=steps.reduce((n,x)=>n+(x.b-x.a)/60000,0);
       if(Number.isSafeInteger(total)&&total<=250000&&minutes>0&&minutes<=1440.001){out.steps=total;out.stepMinutes=Math.min(1440,minutes)}
     }
+    let goalNet=0;
     const met=buckets(day,"met");
     if(met.length){
-      let metMinutes=0,metSum=0,netMetSum=0,lightMin=0,moderateMin=0,vigorousMin=0;
+      let metMinutes=0,metSum=0,lightMin=0,moderateMin=0,vigorousMin=0;
       for(const x of met){
         const minutes=(x.b-x.a)/60000;
-        metMinutes+=minutes;metSum+=x.n*minutes;netMetSum+=Math.max(0,x.n-1)*minutes;
+        metMinutes+=minutes;metSum+=x.n*minutes;goalNet+=Math.max(0,x.n-1)*minutes;
         if(x.n>=6)vigorousMin+=minutes;else if(x.n>=3)moderateMin+=minutes;else if(x.n>1.5)lightMin+=minutes;
       }
       // Floating-point round-off must not invalidate an otherwise complete day.
       const round=n=>Math.round(n*1e8)/1e8;
-      Object.assign(out,{metMinutes:round(Math.min(1440,metMinutes)),metSum:round(metSum),netMetSum:round(netMetSum),lightMin:round(lightMin),moderateMin:round(moderateMin),vigorousMin:round(vigorousMin)});
+      Object.assign(out,{metMinutes:round(Math.min(1440,metMinutes)),metSum:round(metSum),lightMin:round(lightMin),moderateMin:round(moderateMin),vigorousMin:round(vigorousMin)});
     }
+    const target=num(day?.target?.minDailyMetGoal,100000);
+    if(target>0){out.goalTarget=target;if(met.length){out.goalNet=goalNet;out.goalMinutes=out.metMinutes}}
+    const direct=num(day?.activityGoalPercent,100000);if(direct!==null)out.goalPercent=direct;
     const classes=classSummary(day);if(classes)Object.assign(out,classes);
     return Object.keys(out).length?out:null;
   }
@@ -125,19 +129,22 @@
     const out={};
     if(Number.isSafeInteger(s.steps)&&num(s.steps,250000)!==null&&num(s.stepMinutes,1440)>0)Object.assign(out,{steps:s.steps,stepMinutes:s.stepMinutes});
     if(num(s.metMinutes,1440)>0&&
-       num(s.metSum,s.metMinutes*50+1e-6)>0&&num(s.netMetSum,s.metSum+1e-6)!==null&&
+       num(s.metSum,s.metMinutes*50+1e-6)>0&&
        [s.lightMin,s.moderateMin,s.vigorousMin].every(n=>num(n,1440)!==null)&&
        s.lightMin+s.moderateMin+s.vigorousMin<=s.metMinutes+1e-6){
-      for(const k of ["metMinutes","metSum","netMetSum","lightMin","moderateMin","vigorousMin"])out[k]=s[k];
+      for(const k of ["metMinutes","metSum","lightMin","moderateMin","vigorousMin"])out[k]=s[k];
     }
     if(num(s.classMinutes,1440)>0&&[s.classLightMin,s.classModerateMin,s.classVigorousMin].every(n=>num(n,1440)!==null)&&s.classLightMin+s.classModerateMin+s.classVigorousMin<=s.classMinutes+1e-6){
       for(const k of ["classMinutes","classLightMin","classModerateMin","classVigorousMin"])out[k]=s[k];
     }
+    if(num(s.goalTarget,100000)>0)out.goalTarget=s.goalTarget;
+    if(num(s.goalMinutes,1440)>0&&num(s.goalNet,49*s.goalMinutes+1e-6)!==null){out.goalNet=s.goalNet;out.goalMinutes=s.goalMinutes}
+    if(num(s.goalPercent,100000)!==null)out.goalPercent=s.goalPercent;
     return Object.keys(out).length?out:null;
   }
   function parse(data,today=new Date().toISOString().slice(0,10)){
     if(data?.format!==FORMAT||typeof data.month!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(data.month)||!Array.isArray(data.days)||data.days.length>31)throw Error("Valitse V4-yhteystyökalun lataama JSON.");
-    const seen=new Set(),rows=[],stats={days:data.days.length,rawSteps:0,rawMet:0,rawClasses:0,classes:0,classMinutes:0,steps:0,met:0,metMinutes:0,intervals:[],metNonpositiveDays:0,metUnusableDays:0};
+    const seen=new Set(),rows=[],stats={days:data.days.length,rawSteps:0,rawMet:0,rawClasses:0,classes:0,classMinutes:0,steps:0,met:0,metMinutes:0,intervals:[],metNonpositiveDays:0,metUnusableDays:0,goal:0,goalTargets:0};
     const intervals=new Set();
     for(const day of data.days){
       if(!validDate(day?.date)||!day.date.startsWith(data.month+"-")||day.date>today||seen.has(day.date))throw Error("V4-tiedostossa on virheellinen tai toistuva päivä.");
@@ -157,6 +164,8 @@
         if(summary.stepMinutes>0)stats.steps++;
         if(summary.classMinutes>0){stats.classes++;stats.classMinutes+=summary.classMinutes}
         if(summary.metMinutes>0){stats.met++;stats.metMinutes+=summary.metMinutes}
+        if(summary.goalTarget>0)stats.goalTargets++;
+        if(goal(summary)!==null)stats.goal++;
         rows.push({date:day.date,v4:summary});
       }
       if(rawMet.length&&!summary?.metMinutes)stats.metUnusableDays++;
@@ -167,8 +176,11 @@
   function mergedSummary(old,incoming){
     const a=sanitize(old)||{},b=sanitize(incoming)||{},out={...a};
     if(b.stepMinutes!==undefined&&(a.stepMinutes===undefined||b.stepMinutes>a.stepMinutes))for(const k of ["steps","stepMinutes"])out[k]=b[k];
-    if(b.metMinutes!==undefined&&(a.metMinutes===undefined||b.metMinutes>a.metMinutes))for(const k of ["metMinutes","metSum","netMetSum","lightMin","moderateMin","vigorousMin"])out[k]=b[k];
+    if(b.metMinutes!==undefined&&(a.metMinutes===undefined||b.metMinutes>a.metMinutes))for(const k of ["metMinutes","metSum","lightMin","moderateMin","vigorousMin"])out[k]=b[k];
     if(b.classMinutes!==undefined&&(a.classMinutes===undefined||b.classMinutes>a.classMinutes))for(const k of ["classMinutes","classLightMin","classModerateMin","classVigorousMin"])out[k]=b[k];
+    if(b.goalTarget!==undefined)out.goalTarget=b.goalTarget;
+    if(b.goalMinutes!==undefined&&(a.goalMinutes===undefined||b.goalMinutes>=a.goalMinutes)){out.goalNet=b.goalNet;out.goalMinutes=b.goalMinutes}
+    if(b.goalPercent!==undefined)out.goalPercent=b.goalPercent;
     return sanitize(out);
   }
   function merge(current,rows){
@@ -189,24 +201,27 @@
   const DEFAULT_FACTOR=0.8443;
   const factor=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0.1&&v<=3?v:null;
   function refFactor(settings){return factor((Array.isArray(settings)?settings:[]).find(x=>x.key==="v4-calorie-factor")?.factor)??DEFAULT_FACTOR}
+  function goal(v){if(v.goalPercent!==undefined)return v.goalPercent;return v.goalTarget>0&&v.goalMinutes>0?v.goalNet/v.goalTarget*100:null}
   function derive(row,kg,k=DEFAULT_FACTOR){
     const v=sanitize(row.v4);if(!v)return row;
     const out={...row};
+    const g=goal(v);if(g!==null)Object.assign(out,{v4Goal:g,v4GoalEstimated:v.goalPercent===undefined,v4GoalMinutes:v.goalMinutes??0});
     if(v.classMinutes>0)Object.assign(out,{v4ClassMinutes:v.classMinutes,v4ClassLightMin:v.classLightMin,v4ClassModerateMin:v.classModerateMin,v4ClassVigorousMin:v.classVigorousMin});
     if(v.metMinutes===undefined)return out;
     Object.assign(out,{v4Minutes:v.metMinutes,v4MetSum:v.metSum,v4MeanMet:v.metSum/v.metMinutes,v4ActiveMin:v.lightMin+v.moderateMin+v.vigorousMin,v4LightMin:v.lightMin,v4ModerateMin:v.moderateMin,v4VigorousMin:v.vigorousMin});
     // Energy proxy: 1 MET ≈ 1 kcal/kg/hour, observed minutes only.
-    if(weight(kg)!==null){out.v4TotalKcal=v.metSum*kg/60*(factor(k)??DEFAULT_FACTOR);out.v4ActiveKcal=v.netMetSum*kg/60}
+    if(weight(kg)!==null)out.v4TotalKcal=v.metSum*kg/60*(factor(k)??DEFAULT_FACTOR);
     return out;
   }
   function coverage(daily){
     const months=new Map();
     for(const row of daily){
       const v=sanitize(row.v4);if(!v||!validDate(row.date))continue;
-      const key=row.date.slice(0,7),m=months.get(key)||{key,steps:0,met:0,metMinutes:0,classes:0,classMinutes:0};
+      const key=row.date.slice(0,7),m=months.get(key)||{key,steps:0,met:0,metMinutes:0,classes:0,classMinutes:0,goal:0,goalTargets:0};
       if(v.stepMinutes>0)m.steps++;
       if(v.metMinutes>0){m.met++;m.metMinutes+=v.metMinutes}
       if(v.classMinutes>0){m.classes++;m.classMinutes+=v.classMinutes}
+      if(v.goalTarget>0)m.goalTargets++;if(goal(v)!==null)m.goal++;
       months.set(key,m);
     }
     return [...months.values()].sort((a,b)=>b.key.localeCompare(a.key));

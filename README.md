@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.7.2
+# Polar Activity Analytics 2.7.4
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.7.2. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.7.4. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,7 +10,7 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 11 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.7.2.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.7.4.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
 
 ## Tuo V4-kuukaudet
@@ -20,7 +20,7 @@ valitse Polar_V4_YYYY-MM.json -tiedostot → Tuo V4-tiedot → vahvista.
 Samanaikaisesti voi tuoda useita kuukausia. Laskenta tehdään puhelimessa.
 V4-tuonti säilyttää aiemmat askeleet ja harjoitukset, täydentää vain puuttuvia
 askelpäiviä ja tallentaa päiväkohtaiset V4-yhteenvedot salattuna.
-Tuo aiemmin ladatut V4-kuukausien JSON-tiedostot uudelleen, jotta uudet Polar-luokkien kestot voidaan laskea ja tallentaa. Aiemmassa versiossa raaka-aineistoa ei tallennettu. Samat tiedostot voi tuoda uudelleen ilman kaksoiskirjauksia. 
+Jos olet jo tuonut V4-kuukaudet versiossa 2.7.2, niitä ei tarvitse tuoda uudelleen. Jos Polar-luokkia puuttuu, aiemmat JSON-tiedostot voi tuoda uudelleen ilman kaksoiskirjauksia. 
 Älä laita henkilökohtaisia JSON-tiedostoja GitHubiin. Ne ovat latauskansiossa
 salaamattomia. Säilytä ne turvallisesti, kunnes olet tarkistanut tuonnin ja
 tehnyt salatun varmuuskopion.
@@ -56,17 +56,23 @@ Polar-luokkamittarit erikseen ja aiempien jaksojen puuttuvat luokat
 jäävät puuttuviksi. Jos niitä ei ole, näytetään aiempi MET-arvio. 
 Aktiivinen kokonaisaika ja MET-arvioiden päiväyhteenvedot säilyvät.
 Puuttuvia minuutteja ei täytetä arvioilla. Päiväkeskiarvot voivat vääristyä
-eri kattavuuden vuoksi. V4-kokonaismäärän vertailumuutos näytetään, jos molemmilla ajanjaksoilla on mittauksia kaikilta päiviltä ja vähintään 97,5 % ajallisesta kattavuudesta. Puuttuvia minuutteja ei täytetä. Vanhoja Polarin yhteenvetoja ei korvata.
+eri kattavuuden vuoksi. MET-pohjaisille summille säilyy 97,5 % ajallinen kattavuusraja ja vaatimus kaikista päivistä. Polar-luokkien rekisteröityjä summia verrataan ilman aikakattavuusrajaa, kun molemmilta jaksoilta on luokkamittauksia. Yli 5 prosenttiyksikön kattavuusero tai puuttuvat mittauspäivät aiheuttavat huomautuksen. Luokkien kattavuus näkyy edelleen. Puuttuvia minuutteja ei täytetä. Vanhoja Polarin yhteenvetoja ei korvata.
 Kaloriarviot näkyvät vain jos valinnainen vertailupaino on tallennettu.
 Kokonaiskalorien laskenta: MET × kg × tuntia × korjauskerroin.
 Oletuskerroin 0,8443 on 575952 / 682162,6 pyöristettynä (kuusi vertailukuukautta).
 Yhteinen kerroin voidaan säätää Omat tiedot -sivulla; vanhat julkaistut
-päiväarviot lasketaan automaattisesti uudelleen. Aktiivisten kalorien
-laskenta säilyy erillisenä korjaamattomana arviona:
-max(MET-1, 0) × kg × tuntia. Näitä kahta arviota ei pidä käyttää
-toistensa erotuksena.
+päiväarviot lasketaan automaattisesti uudelleen. Vain kokonaiskulutus näytetään, kokonaislukuina; erillisiä osakulutuksia ei enää lasketa. Vanhat tallenteet säilyvät, ja aiemmat varmuuskopiot ovat yhteensopivia.
 Sama vertailupaino kaikille vuosille. Arviot kattavat vain mitatun ajan,
 eivät vastaa Polarin virallisia kalori- tai aktiivisuusaikatietoja.
 
-Ei muutoksia Cloudflare-työkaluun eikä Polar-tunnuksiin. Tämä päivitys ei
-itsessään hae V4-dataa verkosta.
+## Uusi: aktiivisuustavoite
+Päivän tavoitteen MET-arvo saadaan uudella V4-lataustyökalulla 1.1.1.
+Tuo tuore JSON samalta kuukaudelta; vanhoja tietoja ei tarvitse poistaa.
+Tavoiteprosentti näkyy päivä- ja 7 päivän näkymissä sekä kuukausi- ja
+vuosivertailussa ja kehityskuvaajassa. 100 % on kuvaajan tavoiteviiva.
+Arvio = mitatut lepokulutuksen ylittävät MET-minuutit / Polarin minDailyMetGoal × 100.
+Tämä alustava laskentatapa ei ole varmennettu Polar Flow -prosentiksi.
+Vajaat mittauspäivät ilmoitetaan; puuttuvaa tavoitetta tai mittausta ei tulkita nollaksi.
+Yli 100 % arvot säilyvät. Jaksot ovat päiväprosenttien keskiarvoja.
+Polarin tunnuksiin ei tehdä muutoksia. Päivitä erikseen lataustyökalun worker.mjs.
+

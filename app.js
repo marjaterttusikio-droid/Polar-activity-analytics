@@ -112,7 +112,7 @@ function renderV4Home(day,start){
     target.hidden=!available.length;target.innerHTML="";
     if(!available.length)continue;
     const fields=available.map(f=>'<div class="metric-card"><span>'+escapeHtml(f.label)+'</span><strong>'+metricValue(f,f.averageOnly?m[f.key].avg:m[f.key].total,false)+'</strong>'+(f.goal?'<small>'+escapeHtml(goalNote(m[f.key]))+'</small>':'')+'</div>').join("");
-    target.innerHTML='<h3>'+title+'</h3><div class="metric-grid">'+fields+'</div><p class="fineprint">'+escapeHtml(v4Note(m.v4ActiveMin))+' · MET-laskelma, ei Polarin valmis yhteenveto.</p>'+(m.v4Goal.n?'<p class="fineprint">Aktiivisuustavoitteen MET-arvio on alustava; ei varmennettu Polar Flow -prosentti.</p>':'')+(m.v4ClassLightMin.n?'<p class="fineprint">Polar-luokkien kattavuus: '+escapeHtml(v4Note(m.v4ClassLightMin,true))+'</p>':'');
+    target.innerHTML='<h3>'+title+'</h3><div class="metric-grid">'+fields+'</div><p class="fineprint">'+escapeHtml(v4Note(m.v4ActiveMin))+' · MET-laskelma, ei Polarin valmis yhteenveto.</p>'+(m.v4Goal.n?'<p class="fineprint">Aktiivisuustavoitteen MET-arvio on kalibroitu kertoimella '+V4.GOAL_FACTOR.toLocaleString("fi-FI",{maximumFractionDigits:4})+'; ei Polarin virallinen prosentti.</p>':'')+(m.v4ClassLightMin.n?'<p class="fineprint">Polar-luokkien kattavuus: '+escapeHtml(v4Note(m.v4ClassLightMin,true))+'</p>':'');
   }
 }
 function chooseHomeDay(day){
@@ -294,14 +294,14 @@ $("compareMode").addEventListener("change",()=>{selectionState().mode=$("compare
 function niceDate(d){return d.split("-").reverse().join(".")}
 function metricValue(f,n,avg=false){
   if(n===null||n===undefined)return "—";
-  if(f.unit==="%")return Number(n).toLocaleString("fi-FI",{maximumFractionDigits:1})+" %";
+  if(f.unit==="%")return Number(n).toLocaleString("fi-FI",{maximumFractionDigits:f.goal?0:1})+" %";
   if(f.unit==="kcal")return Number(n).toLocaleString("fi-FI",{maximumFractionDigits:0})+" kcal";
   if(f.unit==="MET")return Number(n).toLocaleString("fi-FI",{minimumFractionDigits:2,maximumFractionDigits:2})+" MET";
   return f.unit==="min"&&(!avg||f.v4)?duration(n):display(n,f.unit);
 }
 function delta(f,a,b,avg=false){
   const c=R.change(a,b);if(!c)return "—";
-  if(f.goal)return (c.absolute>0?"+":"")+c.absolute.toLocaleString("fi-FI",{maximumFractionDigits:1})+" prosenttiyks.";
+  if(f.goal){const rounded=Math.round(Math.abs(c.absolute));return (rounded===0?"":c.absolute>0?"+":"−")+rounded.toLocaleString("fi-FI")+" prosenttiyks.";}
   const roundedZero=f.unit==="min"&&Math.round(Math.abs(c.absolute))===0||f.unit==="kcal"&&Math.round(Math.abs(c.absolute))===0;
   const sign=roundedZero?"":c.absolute>0?"+":c.absolute<0?"−":"";
   const absolute=roundedZero&&c.absolute!==0?(c.absolute>0?"Kasvua":"Laskua")+" alle 1 "+(f.unit==="min"?"min":"kcal"):f.unit==="MET"&&c.absolute!==0&&Math.abs(c.absolute)<.005?sign+"alle 0,01 MET":sign+metricValue(f,Math.abs(c.absolute),avg);
@@ -344,7 +344,7 @@ function renderReport(){
       html+='<div class="comparison-metric"><h4>'+title+'</h4><div class="period-pair"><div class="period-value earlier-value"><strong>'+metricValue(f,oldValue,avg)+'</strong><small>'+note(old)+'</small></div><div class="period-value later-value"><strong>'+metricValue(f,newValue,avg)+'</strong><small>'+note(recent)+'</small>'+(!same?change:'')+'</div></div></div>';
     }
   }
-  if(older.data.metrics.v4Goal.n||newer.data.metrics.v4Goal.n)html+='<p class="fineprint">Aktiivisuustavoite: päivittäisten prosenttien keskiarvo. MET-arvio = mitatut lepokulutuksen ylittävät MET-minuutit / päivän Polar-tavoite × 100. Ei ole varmennettu vastaamaan Polar Flow -prosenttia. Puuttuvia päiviä ei lasketa mukaan.</p>';
+  if(older.data.metrics.v4Goal.n||newer.data.metrics.v4Goal.n)html+='<p class="fineprint">Aktiivisuustavoite: päivittäisten prosenttien keskiarvo. MET-arvio = mitatut lepokulutuksen ylittävät MET-minuutit / päivän Polar-tavoite × 100 × '+V4.GOAL_FACTOR.toLocaleString("fi-FI",{maximumFractionDigits:4})+'. Kalibroitu neljän kuukauden avulla; ei Polarin virallinen laskentakaava. Puuttuvia päiviä ei lasketa mukaan.</p>';
   if(R.v4Fields.some(f=>older.data.metrics[f.key].n||newer.data.metrics[f.key].n))html+='<p class="fineprint">Aktiivinen aika: MET &gt; 1,5. Polar-luokat lasketaan luokanvaihdoista mitatulta ajalta; ilman luokkia näkyvät MET-arviot. Laskentatapoja ei yhdistetä. Kokonaiskalorit on kalibroitu yhteisellä kertoimella '+localV4Factor.toLocaleString("fi-FI",{maximumFractionDigits:4})+'. MET-pohjaisten summien vertailu edellyttää tietoja kaikilta päiviltä ja vähintään 97,5 % ajallisesta kattavuudesta. Polar-luokkien summat vertaillaan rekisteröidyltä ajalta. Puuttuvia tunteja ei arvioida.</p>';
   if(!older.data.metrics.v4MeanMet.n&&!newer.data.metrics.v4MeanMet.n&&localDaily.some(d=>d.v4))html+='<p class="fineprint">Ei tallennettua V4 MET -mittausta näillä jaksoilla. Katso kuukausittainen V4-kattavuus kohdasta Omat tiedot.</p>';
   html+='<p class="fineprint">Muutos: uudempi − vanhempi. Polar-luokkia lukuun ottamatta vajaita summia ei verrata. Keskiarvo saatavilla olevista päivistä; Flow-summalle käytetään kuukauden kaikkia päiviä. — = ei tietoa. Harjoitukset ovat kirjattuja suorituksia; kattavuus tuntematon.</p></article>';
@@ -438,7 +438,7 @@ function renderHistory(){
   for(const f of fields){
     const showAvg=f.averageOnly||avg&&f.avg;
     const label=f.label+(showAvg&&!f.averageOnly?" / päivä":"")+(monthly?" – kuukausittain":" – vuosittain");
-    const help=f.goal?"Päiväprosenttien keskiarvo · 100 % tavoite · MET-arviot alustavia":f.classZone?(showAvg?"Päiväkeskiarvo kirjatuista päivistä":"Kirjattu aktiivisuus; huomioi kattavuuserot"):f.averageOnly?"Mitattujen minuuttien painotettu keskiarvo":f.v4?(showAvg?"Päiväkeskiarvo mitatulta ajalta":"Arvio mitatulta ajalta"):showAvg?"Keskiarvo saatavilla olevista päivistä":f.key==="count"?"Kirjatut harjoitukset":f.key==="durationMin"?"Tallennettujen kestojen summa":"Tallennettujen arvojen summa";
+    const help=f.goal?"Päiväprosenttien keskiarvo · 100 % tavoite · MET-arvio kalibroitu kertoimella "+V4.GOAL_FACTOR.toLocaleString("fi-FI",{maximumFractionDigits:4}):f.classZone?(showAvg?"Päiväkeskiarvo kirjatuista päivistä":"Kirjattu aktiivisuus; huomioi kattavuuserot"):f.averageOnly?"Mitattujen minuuttien painotettu keskiarvo":f.v4?(showAvg?"Päiväkeskiarvo mitatulta ajalta":"Arvio mitatulta ajalta"):showAvg?"Keskiarvo saatavilla olevista päivistä":f.key==="count"?"Kirjatut harjoitukset":f.key==="durationMin"?"Tallennettujen kestojen summa":"Tallennettujen arvojen summa";
     html+='<article class="card"><h3>'+escapeHtml(label)+'</h3><p class="muted">'+help+' · '+historyUnit(f,showAvg)+' · Aukko = ei tietoa</p>'+historyChart(f,periods,showAvg,wide)+'</article>';
   }
   $("historyContent").innerHTML=html;
@@ -649,15 +649,15 @@ $("v4Import").addEventListener("click",async()=>{
       await new Promise(resolve=>setTimeout(resolve,0));
     }
     if(session!==current||!deadlineCheck())return;
-    if(!rows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.4: ei tallennettavia mittauksia.");return}
+    if(!rows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows);
-    if(!merged.updated){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.4: tunnistetut tiedot jo tallessa. Katso mittausten kattavuus alta.");return}
+    if(!merged.updated){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: tunnistetut tiedot jo tallessa. Katso mittausten kattavuus alta.");return}
     const days=new Set(rows.map(r=>r.date)).size,met=new Set(rows.filter(r=>r.v4.metMinutes!==undefined).map(r=>r.date)).size;
-    showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.4: "+merged.updated+" täydennettävää päivää.");
-    if(!confirm("V4: "+months.size+" kuukautta, "+days+(expected?"/"+expected:"")+" päivää, MET-dataa "+met+" päivältä. Täydennetään "+merged.filledSteps+" puuttuvaa askelpäivää. Vanhoja askelia tai harjoituksia ei korvata. Tallennetaanko salattuna?")){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.4: tallennus peruttu.");return}
+    showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: "+merged.updated+" täydennettävää päivää.");
+    if(!confirm("V4: "+months.size+" kuukautta, "+days+(expected?"/"+expected:"")+" päivää, MET-dataa "+met+" päivältä. Täydennetään "+merged.filledSteps+" puuttuvaa askelpäivää. Vanhoja askelia tai harjoituksia ei korvata. Tallennetaanko salattuna?")){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: tallennus peruttu.");return}
     if(session!==current||!deadlineCheck())return;
-    if(await saveData(merged.data,current)){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.4: "+merged.updated+" päivää tallennettu salattuna.");toast("V4-aktiivisuustiedot tallennettu salattuna.")};
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.4: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+    if(await saveData(merged.data,current)){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: "+merged.updated+" päivää tallennettu salattuna.");toast("V4-aktiivisuustiedot tallennettu salattuna.")};
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 async function saveV4Weight(clear=false){

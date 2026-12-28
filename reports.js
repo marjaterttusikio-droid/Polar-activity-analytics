@@ -15,7 +15,7 @@
   ];
   const fields=allFields.filter(f=>["steps","count","durationMin"].includes(f.key));
   const v4Fields=[
-    {key:"v4Goal",label:"Aktiivisuustavoite",unit:"%",avg:true,averageOnly:true,goal:true,chart:"line",v4:true},
+    {key:"v4Goal",label:"Aktiivisuustavoite (korjattu arvio)",unit:"%",avg:true,averageOnly:true,goal:true,chart:"line",v4:true},
     {key:'v4ActiveMin',label:'Aktiivinen aika (MET-arvio)',unit:'min',avg:true,chart:'line',v4:true},
     {key:'v4LightMin',label:'Kevyt aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true,metZone:true},
     {key:'v4ModerateMin',label:'Kohtalainen aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true,metZone:true},

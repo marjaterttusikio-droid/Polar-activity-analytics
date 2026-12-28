@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.7.4
+# Polar Activity Analytics 2.7.5
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.7.4. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.7.5. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,7 +10,7 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 11 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.7.4.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.7.5.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
 
 ## Tuo V4-kuukaudet
@@ -65,14 +65,41 @@ päiväarviot lasketaan automaattisesti uudelleen. Vain kokonaiskulutus näytet�
 Sama vertailupaino kaikille vuosille. Arviot kattavat vain mitatun ajan,
 eivät vastaa Polarin virallisia kalori- tai aktiivisuusaikatietoja.
 
-## Uusi: aktiivisuustavoite
-Päivän tavoitteen MET-arvo saadaan uudella V4-lataustyökalulla 1.1.1.
-Tuo tuore JSON samalta kuukaudelta; vanhoja tietoja ei tarvitse poistaa.
+## Aktiivisuustavoite (korjattu arvio)
+
+Päivän tavoitteen MET-arvo saadaan V4-lataustyökalulla 1.1.2.
+Jos tavoitteen MET-arvo ja mittaukset ovat jo tallennettuina, V4-tietoja ei
+tarvitse tuoda uudelleen. Lataustyökalua ei muuteta tässä päivityksessä.
 Tavoiteprosentti näkyy päivä- ja 7 päivän näkymissä sekä kuukausi- ja
-vuosivertailussa ja kehityskuvaajassa. 100 % on kuvaajan tavoiteviiva.
-Arvio = mitatut lepokulutuksen ylittävät MET-minuutit / Polarin minDailyMetGoal × 100.
-Tämä alustava laskentatapa ei ole varmennettu Polar Flow -prosentiksi.
+vuosivertailussa ja kehityskuvaajassa kokonaisina prosentteina.
+100 % on kuvaajan tavoiteviiva.
+Arvio = mitatut lepokulutuksen ylittävät MET-minuutit / Polarin minDailyMetGoal × 100 × 0,3323.
+Jos suora Polar-tavoiteprosentti on saatavana, sitä ei korjata.
+Yhteinen kerroin 0,3323 on neljän kuukausikohtaisen suhdeluvun aritmeettinen
+keskiarvo (Polar / alkuperäinen MET-arvio), pyöristettynä neljään desimaaliin.
+Tämä ei ole Polarin virallinen laskentakaava eikä riippumattomasti varmennettu arvio.
 Vajaat mittauspäivät ilmoitetaan; puuttuvaa tavoitetta tai mittausta ei tulkita nollaksi.
 Yli 100 % arvot säilyvät. Jaksot ovat päiväprosenttien keskiarvoja.
-Polarin tunnuksiin ei tehdä muutoksia. Päivitä erikseen lataustyökalun worker.mjs.
+Raaka-arvot, kalorikerroin 0,8443, salaus ja varmuuskopiot säilyvät ennallaan.
 
+## Jatkokehitys
+
+- Seuraava pääpaino: käyttöliittymän kehittäminen. Nykyinen näkymä voidaan
+  säilyttää erillisenä testinäkymänä ja uusi käyttöliittymä rakentaa samojen
+  tietojen ja laskentafunktioiden päälle.
+- Aktiivisuustavoitteen kertoimen 0,3323 tarkentaminen useampien Flow-kuukausien
+  perusteella. Säilytetään yhteinen kerroin kaikille vuosille. Validoidaan
+  arvio myös kuukausilla, joita ei käytetä kertoimen sovitukseen. Tutkitaan
+  mahdollisuutta hyödyntää Polarin virallista tavoiteprosenttia tai parantaa
+  MET-laskentamallia. Nykyinen kerroin ei takaa tarkkaa kuukausikohtaista tulosta.
+
+Kalibroinnin lähtöarvot (käyttäjän vertailuluvut):
+
+| Kuukausi | Alkuperäinen MET-arvio % | Polar % | Korjattu arvio % |
+| --- | ---: | ---: | ---: |
+| Elokuu | 489,5 | 156 | 163 |
+| Syyskuu | 478 | 154 | 159 |
+| Lokakuu 2026 | 579,8 | 208 | 193 |
+| Marraskuu 2026 | 528 | 174 | 175 |
+
+Suurin suhteellinen poikkeama sovitusaineistossa on noin 7,4 % (lokakuu).

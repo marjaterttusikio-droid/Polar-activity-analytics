@@ -199,9 +199,11 @@
   const weight=v=>typeof v==="number"&&Number.isFinite(v)&&v>=20&&v<=400?v:null;
   function refWeight(settings){return weight((Array.isArray(settings)?settings:[]).find(x=>x.key==="v4-weight")?.kg)}
   const DEFAULT_FACTOR=0.8443;
+  // Shared activity-goal calibration, separate from energy calibration.
+  const GOAL_FACTOR=0.3323;
   const factor=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0.1&&v<=3?v:null;
   function refFactor(settings){return factor((Array.isArray(settings)?settings:[]).find(x=>x.key==="v4-calorie-factor")?.factor)??DEFAULT_FACTOR}
-  function goal(v){if(v.goalPercent!==undefined)return v.goalPercent;return v.goalTarget>0&&v.goalMinutes>0?v.goalNet/v.goalTarget*100:null}
+  function goal(v){if(v.goalPercent!==undefined)return v.goalPercent;return v.goalTarget>0&&v.goalMinutes>0?v.goalNet/v.goalTarget*100*GOAL_FACTOR:null}
   function derive(row,kg,k=DEFAULT_FACTOR){
     const v=sanitize(row.v4);if(!v)return row;
     const out={...row};
@@ -226,6 +228,6 @@
     }
     return [...months.values()].sort((a,b)=>b.key.localeCompare(a.key));
   }
-  const api={FORMAT,parse,sanitize,merge,derive,refWeight,weight,refFactor,factor,DEFAULT_FACTOR,mergedSummary,summarizeDay,coverage};
+  const api={FORMAT,parse,sanitize,merge,derive,refWeight,weight,refFactor,factor,DEFAULT_FACTOR,GOAL_FACTOR,mergedSummary,summarizeDay,coverage};
   if(typeof module!=="undefined")module.exports=api;else root.PolarV4=api;
 })(typeof window!=="undefined"?window:globalThis);

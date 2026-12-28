@@ -41,6 +41,63 @@
     }
     return clean;
   }
+  // Polar activityInfos are change events, not periodic samples.
+  // Bound durations to continuous measured spans of the same recording.
+  // Do not infer the earlier class or carry a class across a measurement gap.
+  const classMap={SLEEP:"rest",SEDENTARY:"rest",LIGHT:"light",CONTINUOUS_MODERATE:"moderate",INTERMITTENT_MODERATE:"moderate",MODERATE:"moderate",CONTINUOUS_VIGOROUS:"vigorous",INTERMITTENT_VIGOROUS:"vigorous",VIGOROUS:"vigorous"};
+  function classSummary(day){
+    const events=[];
+    for(const device of day.devices||[]){
+      if(!Array.isArray(device))continue;
+      for(const row of device){
+        if(!Array.isArray(row?.classes)||!row.classes.length||row.classes.length>20000)continue;
+        // A per-recording timeline avoids borrowing time from another device.
+        const samples=buckets({devices:[[row]]},"met");
+        if(!samples.length)continue;
+        const spans=[];
+        for(const x of samples){
+          const last=spans.at(-1);
+          if(last&&x.a<=last.b+0.001)last.b=Math.max(last.b,x.b);
+          else spans.push({a:x.a,b:x.b});
+        }
+        const byTime=new Map();
+        for(const c of row.classes){
+          const t=clock(c?.time);if(t===null)continue;
+          const name=typeof c.activityClass==="string"?c.activityClass.replace(/^ACTIVITY_CLASS_/,""):"";
+          const k=Object.hasOwn(classMap,name)?classMap[name]:"unknown";
+          byTime.set(t,byTime.has(t)&&byTime.get(t)!==k?"unknown":k);
+        }
+        const changes=[...byTime].sort((a,b)=>a[0]-b[0]);let i=0;
+        for(let si=0;si<spans.length;si++){
+          const {a,b}=spans[si];
+          // The first span may start after the initial change event;
+          // subsequent spans may not borrow a class across a data gap.
+          let k="unknown",cursor=a;
+          while(i<changes.length&&changes[i][0]<=a){if(si===0||changes[i][0]===a)k=changes[i][1];i++}
+          while(i<changes.length&&changes[i][0]<b){
+            const [t,next]=changes[i++];if(t>cursor)events.push([cursor,t,k]);cursor=t;k=next;
+          }
+          if(b>cursor)events.push([cursor,b,k]);
+          if(events.length>200000)throw Error("V4-aktiivisuusluokkia on liikaa.");
+        }
+      }
+    }
+    // Sweep overlapping intervals; identical classifications count once.
+    // Unknown/non-wear/conflicting device classification is not measured.
+    const marks=[];
+    for(const [a,b,k] of events){marks.push([a,k,1],[b,k,-1])}
+    marks.sort((a,b)=>a[0]-b[0]);
+    const counts=new Map(),tot={rest:0,light:0,moderate:0,vigorous:0};
+    let prev=0;
+    for(let i=0;i<marks.length;){
+      const t=marks[i][0];
+      if(t>prev&&counts.size===1){const k=counts.keys().next().value;if(k!=="unknown")tot[k]+=(t-prev)/60000}
+      while(i<marks.length&&marks[i][0]===t){const [,k,delta]=marks[i++];const n=(counts.get(k)||0)+delta;if(n)counts.set(k,n);else counts.delete(k)}
+      prev=t;
+    }
+    const round=n=>Math.round(n*1e8)/1e8,measured=round(Object.values(tot).reduce((a,b)=>a+b,0));
+    return measured>0?{classMinutes:Math.min(1440,measured),classLightMin:round(tot.light),classModerateMin:round(tot.moderate),classVigorousMin:round(tot.vigorous)}:null;
+  }
   function summarizeDay(day){
     const out={};
     const steps=buckets(day,"steps");
@@ -60,6 +117,7 @@
       const round=n=>Math.round(n*1e8)/1e8;
       Object.assign(out,{metMinutes:round(Math.min(1440,metMinutes)),metSum:round(metSum),netMetSum:round(netMetSum),lightMin:round(lightMin),moderateMin:round(moderateMin),vigorousMin:round(vigorousMin)});
     }
+    const classes=classSummary(day);if(classes)Object.assign(out,classes);
     return Object.keys(out).length?out:null;
   }
   function sanitize(s){
@@ -72,11 +130,14 @@
        s.lightMin+s.moderateMin+s.vigorousMin<=s.metMinutes+1e-6){
       for(const k of ["metMinutes","metSum","netMetSum","lightMin","moderateMin","vigorousMin"])out[k]=s[k];
     }
+    if(num(s.classMinutes,1440)>0&&[s.classLightMin,s.classModerateMin,s.classVigorousMin].every(n=>num(n,1440)!==null)&&s.classLightMin+s.classModerateMin+s.classVigorousMin<=s.classMinutes+1e-6){
+      for(const k of ["classMinutes","classLightMin","classModerateMin","classVigorousMin"])out[k]=s[k];
+    }
     return Object.keys(out).length?out:null;
   }
   function parse(data,today=new Date().toISOString().slice(0,10)){
     if(data?.format!==FORMAT||typeof data.month!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(data.month)||!Array.isArray(data.days)||data.days.length>31)throw Error("Valitse V4-yhteystyökalun lataama JSON.");
-    const seen=new Set(),rows=[],stats={days:data.days.length,rawSteps:0,rawMet:0,rawClasses:0,steps:0,met:0,metMinutes:0,intervals:[],metNonpositiveDays:0,metUnusableDays:0};
+    const seen=new Set(),rows=[],stats={days:data.days.length,rawSteps:0,rawMet:0,rawClasses:0,classes:0,classMinutes:0,steps:0,met:0,metMinutes:0,intervals:[],metNonpositiveDays:0,metUnusableDays:0};
     const intervals=new Set();
     for(const day of data.days){
       if(!validDate(day?.date)||!day.date.startsWith(data.month+"-")||day.date>today||seen.has(day.date))throw Error("V4-tiedostossa on virheellinen tai toistuva päivä.");
@@ -94,6 +155,7 @@
       const summary=sanitize(summarizeDay(day));
       if(summary){
         if(summary.stepMinutes>0)stats.steps++;
+        if(summary.classMinutes>0){stats.classes++;stats.classMinutes+=summary.classMinutes}
         if(summary.metMinutes>0){stats.met++;stats.metMinutes+=summary.metMinutes}
         rows.push({date:day.date,v4:summary});
       }
@@ -106,6 +168,7 @@
     const a=sanitize(old)||{},b=sanitize(incoming)||{},out={...a};
     if(b.stepMinutes!==undefined&&(a.stepMinutes===undefined||b.stepMinutes>a.stepMinutes))for(const k of ["steps","stepMinutes"])out[k]=b[k];
     if(b.metMinutes!==undefined&&(a.metMinutes===undefined||b.metMinutes>a.metMinutes))for(const k of ["metMinutes","metSum","netMetSum","lightMin","moderateMin","vigorousMin"])out[k]=b[k];
+    if(b.classMinutes!==undefined&&(a.classMinutes===undefined||b.classMinutes>a.classMinutes))for(const k of ["classMinutes","classLightMin","classModerateMin","classVigorousMin"])out[k]=b[k];
     return sanitize(out);
   }
   function merge(current,rows){
@@ -123,24 +186,31 @@
   }
   const weight=v=>typeof v==="number"&&Number.isFinite(v)&&v>=20&&v<=400?v:null;
   function refWeight(settings){return weight((Array.isArray(settings)?settings:[]).find(x=>x.key==="v4-weight")?.kg)}
-  function derive(row,kg){
-    const v=sanitize(row.v4);if(!v||v.metMinutes===undefined)return row;
-    const out={...row,v4Minutes:v.metMinutes,v4MetSum:v.metSum,v4MeanMet:v.metSum/v.metMinutes,v4ActiveMin:v.lightMin+v.moderateMin+v.vigorousMin,v4LightMin:v.lightMin,v4ModerateMin:v.moderateMin,v4VigorousMin:v.vigorousMin};
+  const DEFAULT_FACTOR=0.8443;
+  const factor=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0.1&&v<=3?v:null;
+  function refFactor(settings){return factor((Array.isArray(settings)?settings:[]).find(x=>x.key==="v4-calorie-factor")?.factor)??DEFAULT_FACTOR}
+  function derive(row,kg,k=DEFAULT_FACTOR){
+    const v=sanitize(row.v4);if(!v)return row;
+    const out={...row};
+    if(v.classMinutes>0)Object.assign(out,{v4ClassMinutes:v.classMinutes,v4ClassLightMin:v.classLightMin,v4ClassModerateMin:v.classModerateMin,v4ClassVigorousMin:v.classVigorousMin});
+    if(v.metMinutes===undefined)return out;
+    Object.assign(out,{v4Minutes:v.metMinutes,v4MetSum:v.metSum,v4MeanMet:v.metSum/v.metMinutes,v4ActiveMin:v.lightMin+v.moderateMin+v.vigorousMin,v4LightMin:v.lightMin,v4ModerateMin:v.moderateMin,v4VigorousMin:v.vigorousMin});
     // Energy proxy: 1 MET ≈ 1 kcal/kg/hour, observed minutes only.
-    if(weight(kg)!==null){out.v4TotalKcal=v.metSum*kg/60;out.v4ActiveKcal=v.netMetSum*kg/60}
+    if(weight(kg)!==null){out.v4TotalKcal=v.metSum*kg/60*(factor(k)??DEFAULT_FACTOR);out.v4ActiveKcal=v.netMetSum*kg/60}
     return out;
   }
   function coverage(daily){
     const months=new Map();
     for(const row of daily){
       const v=sanitize(row.v4);if(!v||!validDate(row.date))continue;
-      const key=row.date.slice(0,7),m=months.get(key)||{key,steps:0,met:0,metMinutes:0};
+      const key=row.date.slice(0,7),m=months.get(key)||{key,steps:0,met:0,metMinutes:0,classes:0,classMinutes:0};
       if(v.stepMinutes>0)m.steps++;
       if(v.metMinutes>0){m.met++;m.metMinutes+=v.metMinutes}
+      if(v.classMinutes>0){m.classes++;m.classMinutes+=v.classMinutes}
       months.set(key,m);
     }
     return [...months.values()].sort((a,b)=>b.key.localeCompare(a.key));
   }
-  const api={FORMAT,parse,sanitize,merge,derive,refWeight,weight,summarizeDay,coverage};
+  const api={FORMAT,parse,sanitize,merge,derive,refWeight,weight,refFactor,factor,DEFAULT_FACTOR,mergedSummary,summarizeDay,coverage};
   if(typeof module!=="undefined")module.exports=api;else root.PolarV4=api;
 })(typeof window!=="undefined"?window:globalThis);

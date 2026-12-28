@@ -17,11 +17,14 @@
   const fields=allFields.filter(f=>["steps","count","durationMin"].includes(f.key));
   const v4Fields=[
     {key:'v4ActiveMin',label:'Aktiivinen aika (MET-arvio)',unit:'min',avg:true,chart:'line',v4:true},
-    {key:'v4LightMin',label:'Kevyt aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true},
-    {key:'v4ModerateMin',label:'Kohtalainen aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true},
-    {key:'v4VigorousMin',label:'Rasittava aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true},
+    {key:'v4LightMin',label:'Kevyt aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true,metZone:true},
+    {key:'v4ModerateMin',label:'Kohtalainen aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true,metZone:true},
+    {key:'v4VigorousMin',label:'Rasittava aktiivisuus (MET)',unit:'min',avg:true,chart:'line',v4:true,metZone:true},
+    {key:'v4ClassLightMin',label:'Kevyt aktiivisuus (Polar-luokka)',unit:'min',avg:true,chart:'line',v4:true,classZone:true},
+    {key:'v4ClassModerateMin',label:'Kohtalainen aktiivisuus (Polar-luokka)',unit:'min',avg:true,chart:'line',v4:true,classZone:true},
+    {key:'v4ClassVigorousMin',label:'Rasittava aktiivisuus (Polar-luokka)',unit:'min',avg:true,chart:'line',v4:true,classZone:true},
     {key:'v4MeanMet',label:'Keskimääräinen MET',unit:'MET',avg:true,averageOnly:true,chart:'line',v4:true},
-    {key:'v4TotalKcal',label:'Kokonaiskalorit (arvio, mitattu aika)',unit:'kcal',avg:true,chart:'line',v4:true},
+    {key:'v4TotalKcal',label:'Kokonaiskalorit (korjattu arvio)',unit:'kcal',avg:true,chart:'line',v4:true},
     {key:'v4ActiveKcal',label:'Aktiiviset kalorit (arvio, mitattu aika)',unit:'kcal',avg:true,chart:'line',v4:true}
   ];
   function range(period,key,today=localToday()){
@@ -113,8 +116,9 @@
       metrics[f.key]={total,avg:total===null?null:total/values.length,n:values.length,expected:dates.length};
     }
     for(const f of v4Fields){
-      const rows=dates.map(k=>d.get(k)).filter(r=>number(r?.[f.key])!==null&&number(r?.v4Minutes)>0);
-      const measured=rows.reduce((n,r)=>n+r.v4Minutes,0),fullDays=rows.filter(r=>r.v4Minutes>=1440).length;
+      const timeKey=f.classZone?"v4ClassMinutes":"v4Minutes";
+      const rows=dates.map(k=>d.get(k)).filter(r=>number(r?.[f.key])!==null&&number(r?.[timeKey])>0);
+      const measured=rows.reduce((n,r)=>n+r[timeKey],0),fullDays=rows.filter(r=>r[timeKey]>=1440).length;
       const total=rows.length?rows.reduce((n,r)=>n+r[f.key],0):null;
       const avg=f.averageOnly?(measured?rows.reduce((n,r)=>n+r.v4MetSum,0)/measured:null):total===null?null:total/rows.length;
       metrics[f.key]={total:f.averageOnly?avg:total,avg,n:rows.length,expected:dates.length,measured,fullDays};
@@ -206,7 +210,14 @@
     }
     return {first,last:today,months:[...groups.values()].reverse()};
   }
+  // Require data on every civil day, plus >=97.5% temporal coverage.
+  // Never extrapolate missing intervals, and continue to label their coverage.
+  function v4Comparable(m){return !!m&&m.expected>0&&m.n===m.expected&&m.measured+1e-6>=m.expected*1440*.975}
+  function visibleV4Fields(metrics){
+    const hasClasses=metrics.some(m=>v4Fields.some(f=>f.classZone&&m[f.key]?.n>0));
+    return v4Fields.filter(f=>!(hasClasses&&f.metZone)&&metrics.some(m=>m[f.key]?.n>0));
+  }
   function change(current,previous){return current===null||previous===null?null:{absolute:current-previous,percent:previous===0?null:(current-previous)/previous*100}}
-  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,v4Fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
+  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,v4Fields,v4Comparable,visibleV4Fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
   if(typeof module!=='undefined')module.exports=api;else root.PolarReports=api;
 })(typeof window!=='undefined'?window:globalThis);

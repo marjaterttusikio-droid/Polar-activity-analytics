@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.7.1 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.7.2 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -139,7 +139,7 @@
       <article class="card storage-card"><div class="storage-icon">▣</div><div><strong>Tallennus tässä puhelimessa</strong><p class="muted">Tietosi säilyvät salattuina tässä selaimessa.</p><span id="dbStatus" class="chip green">Paikallinen tietokanta alustetaan…</span><p class="fineprint">Automaattinen lukitus 15 minuutissa.</p><button id="lockDataBtn" class="text-btn">Lukitse nyt</button></div></article>
       <article class="card">
         <h3>Tuo Polar V4 -aktiivisuustiedot</h3>
-        <p class="muted">Valitse yksi tai useita yhteystyökalun lataamia kuukausien JSON-tiedostoja. Aiemmat tiedot säilyvät.</p>
+        <p class="muted">Valitse yhteystyökalun lataamat kuukausien JSON-tiedostot. Tuo myös aiemmin tuodut kuukaudet uudelleen saadaksesi Polar-aktiivisuusluokat.</p>
         <label class="file-btn">Valitse V4-tiedostot<input id="v4Files" type="file" accept=".json,application/json" multiple></label>
         <p class="muted" id="v4FileInfo" role="status">Ei valittuja tiedostoja</p>
         <button id="v4Import" class="primary-btn" disabled>Tuo V4-tiedot</button>
@@ -156,6 +156,11 @@
             <input id="v4Weight" type="number" min="20" max="400" step="0.1" inputmode="decimal" placeholder="Valinnainen">
             <button id="v4WeightSave" class="secondary-btn">Tallenna vertailupaino</button>
             <button id="v4WeightClear" class="text-btn" hidden>Poista vertailupaino</button>
+            <label for="v4Factor">Kokonaiskalorien korjauskerroin</label>
+            <input id="v4Factor" type="number" min="0.1" max="3" step="0.0001" inputmode="decimal" value="0.8443">
+            <button id="v4FactorSave" class="secondary-btn">Tallenna kerroin</button>
+            <button id="v4FactorReset" class="text-btn">Palauta 0,8443</button>
+            <p class="fineprint">Oletus 0,8443 perustuu kuuden kuukauden Polar Flow -vertailuun. Sama kerroin kaikille vuosille. Aktiivisten kalorien arvioon ei käytetä kerrointa.</p>
             <p class="fineprint">Samaa painoa käytetään kaikkina vuosina. MET-arvoista arvioidaan energiankulutus vain mitatulta ajalta, ei puuttuvilta tunneilta. Ei Polarin oma kaloriluku.</p>
           </div>
         </details>
@@ -232,7 +237,7 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.7.1 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.7.2 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="reports.js"></script>

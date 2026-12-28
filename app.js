@@ -265,7 +265,7 @@ document.querySelectorAll(".dashboard-link").forEach(b=>b.addEventListener("clic
 
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;document.getElementById("installBtn").hidden=false});
 document.getElementById("installBtn").addEventListener("click",async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();deferredPrompt=null;document.getElementById("installBtn").hidden=true});
-if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(()=>{}))}
 
 
 function sourceData(){return {daily:localDaily,workouts:localWorkouts,corrections:localCorrections}}
@@ -666,15 +666,15 @@ $("v4Import").addEventListener("click",async()=>{
       await new Promise(resolve=>setTimeout(resolve,0));
     }
     if(session!==current||!deadlineCheck())return;
-    if(!rows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: ei tallennettavia mittauksia.");return}
+    if(!rows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.2: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows);
-    if(!merged.updated){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: tunnistetut tiedot jo tallessa. Katso mittausten kattavuus alta.");return}
+    if(!merged.updated){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.2: tunnistetut tiedot jo tallessa. Katso mittausten kattavuus alta.");return}
     const days=new Set(rows.map(r=>r.date)).size,met=new Set(rows.filter(r=>r.v4.metMinutes!==undefined).map(r=>r.date)).size;
-    showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: "+merged.updated+" täydennettävää päivää.");
-    if(!confirm("V4: "+months.size+" kuukautta, "+days+(expected?"/"+expected:"")+" päivää, MET-dataa "+met+" päivältä. Täydennetään "+merged.filledSteps+" puuttuvaa askelpäivää. Vanhoja askelia tai harjoituksia ei korvata. Tallennetaanko salattuna?")){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: tallennus peruttu.");return}
+    showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.2: "+merged.updated+" täydennettävää päivää.");
+    if(!confirm("V4: "+months.size+" kuukautta, "+days+(expected?"/"+expected:"")+" päivää, MET-dataa "+met+" päivältä. Täydennetään "+merged.filledSteps+" puuttuvaa askelpäivää. Vanhoja askelia tai harjoituksia ei korvata. Tallennetaanko salattuna?")){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.2: tallennus peruttu.");return}
     if(session!==current||!deadlineCheck())return;
-    if(await saveData(merged.data,current)){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: "+merged.updated+" päivää tallennettu salattuna.");toast("V4-aktiivisuustiedot tallennettu salattuna.")};
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+    if(await saveData(merged.data,current)){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.2: "+merged.updated+" päivää tallennettu salattuna.");toast("V4-aktiivisuustiedot tallennettu salattuna.")};
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.2: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 async function saveV4Weight(clear=false){
@@ -1169,6 +1169,13 @@ function trendChart(f,periods,stack=false){
 }
 function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
+  const codeVersion=$("trendCodeVersion");
+  if(typeof R.metDistribution!=="function"){
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.8.2).";
+    $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
+    return;
+  }
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.8.2 · 7 mittaria";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;

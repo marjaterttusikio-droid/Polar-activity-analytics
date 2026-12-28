@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.8.1
+# Polar Activity Analytics 2.8.2
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.8.1. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.8.2. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,10 +10,22 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 11 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.8.1.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.8.2.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
 
-## Uusi käyttöliittymä (2.8.0–2.8.1)
+## Korjaus 2.8.2 – ohjelmatiedostojen päivittyminen
+
+- Ohjelmatiedostot ja tyylit ladataan yksilöllisellä versioparametrilla,
+  ja palvelutyöntekijä pyytää uuden välimuistin tiedostot uudelleen verkosta.
+- Etusivu → Kehityskuvaajat näyttää "Kuvaajakoodi 2.8.2 · 7 mittaria".
+  Jos selain näyttää uuden HTML-version mutta vanhan kuvaajakoodin tai
+  raporttilaskennan, tarkista, että kaikki 11 tiedostoa on julkaistu.
+- Sulje sovellus ja avaa uudelleen. Tarvittaessa avaa tavallinen sovellusosoite
+  selaimessa lisäten osoitteen loppuun ?v=2.8.2 ja päivitä sivu.
+  Älä poista sivustotietoja tai asenna tietokantaa uudelleen.
+- MET-laskentaa, tietokantaa ja korjauskertoimia ei muutettu.
+
+## Uusi käyttöliittymä (2.8.0–2.8.2)
 
 - Sovellus avautuu lukituksen jälkeen uudelle etusivulle. Kuukauden kortti
   näyttää uusimman aineistoa sisältävän kuukauden päiväkeskiarvot.

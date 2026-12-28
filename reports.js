@@ -275,6 +275,17 @@
     const total=seconds.reduce((a,b)=>a+b,0);
     return {seconds,total,covered,expected:workouts.length,manualCount,nativeCount,outside,mixed:bounds.size>1||manualCount>0&&nativeCount>0,percent:total?seconds.map(s=>s/total*100):null};
   }
-  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,v4Fields,v4Comparable,v4CoveragePercent,classComparisonWarning,visibleV4Fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage,monthComparisons,comparisonValue,zoneDistribution};
+  // Shares of recorded active MET time only; not Polar activity classes.
+  // The three daily totals are derived together from the same V4 sample series.
+  function metDistribution(metrics){
+    const rows=["v4LightMin","v4ModerateMin","v4VigorousMin"].map(k=>metrics?.[k]);
+    const coverage=rows[0];
+    const valid=coverage?.n>0&&number(coverage.measured)>0&&rows.every(m=>m&&
+      number(m.total)!==null&&m.n===coverage.n&&m.expected===coverage.expected&&Math.abs(m.measured-coverage.measured)<1e-6);
+    if(!valid)return {minutes:null,total:null,percent:null,coverage:null};
+    const minutes=rows.map(m=>m.total),total=minutes.reduce((a,b)=>a+b,0);
+    return {minutes,total,percent:total>0?minutes.map(n=>100*n/total):null,coverage};
+  }
+  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,v4Fields,v4Comparable,v4CoveragePercent,classComparisonWarning,visibleV4Fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage,monthComparisons,comparisonValue,zoneDistribution,metDistribution};
   if(typeof module!=='undefined')module.exports=api;else root.PolarReports=api;
 })(typeof window!=='undefined'?window:globalThis);

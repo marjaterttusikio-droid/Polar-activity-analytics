@@ -233,3 +233,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .consumer .chart-table td:first-child{text-align:left}
 @media(min-width:650px){.consumer .card{padding:20px}.consumer .summary-pair .summary-big{font-size:30px}}
 @media(max-width:360px){.consumer .card,.dashboard-tile{padding:12px}.summary-compare>div{padding:8px}.summary-zone-row{gap:5px}.summary-zone-row .zone-time{font-size:11px}}
+
+/* 2.8.1 – MET range descriptions within the shared chart legend. */
+.met-chart-legend{display:grid;gap:7px}.met-chart-legend>div{display:flex;align-items:flex-start;gap:6px}.met-chart-legend .summary-zone-dot{margin-top:4px}.met-chart-legend strong,.met-chart-legend small{display:block}.met-chart-legend small{font-size:inherit;line-height:1.45}

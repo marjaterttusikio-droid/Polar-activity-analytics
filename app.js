@@ -666,15 +666,15 @@ $("v4Import").addEventListener("click",async()=>{
       await new Promise(resolve=>setTimeout(resolve,0));
     }
     if(session!==current||!deadlineCheck())return;
-    if(!rows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: ei tallennettavia mittauksia.");return}
+    if(!rows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows);
-    if(!merged.updated){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: tunnistetut tiedot jo tallessa. Katso mittausten kattavuus alta.");return}
+    if(!merged.updated){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: tunnistetut tiedot jo tallessa. Katso mittausten kattavuus alta.");return}
     const days=new Set(rows.map(r=>r.date)).size,met=new Set(rows.filter(r=>r.v4.metMinutes!==undefined).map(r=>r.date)).size;
-    showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: "+merged.updated+" täydennettävää päivää.");
-    if(!confirm("V4: "+months.size+" kuukautta, "+days+(expected?"/"+expected:"")+" päivää, MET-dataa "+met+" päivältä. Täydennetään "+merged.filledSteps+" puuttuvaa askelpäivää. Vanhoja askelia tai harjoituksia ei korvata. Tallennetaanko salattuna?")){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: tallennus peruttu.");return}
+    showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: "+merged.updated+" täydennettävää päivää.");
+    if(!confirm("V4: "+months.size+" kuukautta, "+days+(expected?"/"+expected:"")+" päivää, MET-dataa "+met+" päivältä. Täydennetään "+merged.filledSteps+" puuttuvaa askelpäivää. Vanhoja askelia tai harjoituksia ei korvata. Tallennetaanko salattuna?")){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: tallennus peruttu.");return}
     if(session!==current||!deadlineCheck())return;
-    if(await saveData(merged.data,current)){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: "+merged.updated+" päivää tallennettu salattuna.");toast("V4-aktiivisuustiedot tallennettu salattuna.")};
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+    if(await saveData(merged.data,current)){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: "+merged.updated+" päivää tallennettu salattuna.");toast("V4-aktiivisuustiedot tallennettu salattuna.")};
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.1: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 async function saveV4Weight(clear=false){
@@ -1040,12 +1040,13 @@ function consumerFormat(key,n,baseline=false){
   if(n==null)return "—";
   if(key==="v4Goal")return whole(n)+" %";
   if(key==="steps")return whole(n)+(baseline?" / pv":"");
+  if(key==="v4MeanMet")return Number(n).toLocaleString("fi-FI",{minimumFractionDigits:2,maximumFractionDigits:2})+" MET";
   if(key==="count")return (baseline?display(n):whole(n))+" kpl";
   if(key==="durationMin"||key==="v4ActiveMin")return duration(n);
   return whole(n);
 }
 function consumerMetric(key,m){
-  return key==="steps"||key==="v4Goal"?m[key].avg:m[key].total;
+  return key==="steps"||key==="v4Goal"||key==="v4MeanMet"?m[key].avg:m[key].total;
 }
 function comparisonHtml(key,selected,comparisons){
   const m=selected.data.metrics,cur=consumerMetric(key,m),canCompare=key!=="durationMin"||m.durationMin.n===m.durationMin.expected;
@@ -1125,10 +1126,21 @@ const trendFields=[
   {key:"count",name:"Harjoitusten määrä",unit:"kpl",line:false,avg:false},
   {key:"durationMin",name:"Harjoitusten kokonaiskesto",unit:"h",line:false,avg:false}
 ];
-function trendChart(f,periods,zones=false){
-  const values=periods.map(p=>zones?p.z.percent:consumerMetric(f.key,p.metrics));
+const metZoneNames=["Kevyt","Kohtalainen","Rasittava"];
+const metColors=consumerColors.slice(1,4);
+const metDescriptions=["Yli 1,5 – alle 3 MET · rauhallinen kävely, kevyet kotityöt","3 – alle 6 MET · reipas kävely, rauhallinen pyöräily","Vähintään 6 MET · hölkkä, juoksu, vauhdikas pyöräily"];
+function metCoverage(z){
+  return z.coverage?v4Note(z.coverage)+" · "+(z.total===0?"MET > 1,5: ei aktiivista aikaa":"Aktiivista aikaa "+duration(z.total)):"Ei MET-mittausta";
+}
+function trendChart(f,periods,stack=false){
+  const zones=!!stack,met=stack==="met",mean=f.key==="v4MeanMet";
+  const names=met?metZoneNames:consumerZoneNames,colors=met?metColors:consumerColors;
+  const stackData=p=>met?p.met:p.z;
+  const stackLabel=j=>met?names[j]:"Alue "+(j+1);
+  const values=periods.map(p=>zones?stackData(p).percent:consumerMetric(f.key,p.metrics));
   // Workouts without durations never become zero; partial duration is shown as partial.
-  if(!values.some(v=>v!==null))return '<p class="muted">Ei mittaustietoja valitulla ajanjaksolla.</p>';
+  const hasValues=values.some(v=>v!==null);
+  if(!hasValues&&!met&&!mean)return '<p class="muted">Ei mittaustietoja valitulla ajanjaksolla.</p>';
   const raw=values.map(v=>v===null||zones?v:f.key==="durationMin"?v/60:v);
   const known=raw.filter(v=>v!==null),maxValue=zones?100:Math.max(f.key==="v4Goal"?125:1,...known);
   const scale=Math.pow(10,Math.floor(Math.log10(maxValue))),max=zones?100:f.key==="count"?Math.max(4,Math.ceil(maxValue/4)*4):Math.ceil(maxValue/scale*2)/2*scale;
@@ -1138,10 +1150,10 @@ function trendChart(f,periods,zones=false){
   if(f.key==="v4Goal")shapes='<line x1="'+L+'" x2="'+(W-RR)+'" y1="'+y(100)+'" y2="'+y(100)+'" stroke="#617586" stroke-dasharray="4 4"/><text x="'+(W-RR-3)+'" y="'+(y(100)-5)+'" text-anchor="end">100 % tavoite</text>';
   periods.forEach((p,i)=>{
     const v=raw[i];if(v===null){last=null;return;}
-    const xx=x(i),m=p.metrics[f.key],incomplete=p.ongoing||(zones?p.z.covered<p.z.expected||p.z.mixed: f.key==="v4Goal"?m.n<m.expected||m.partial>0:f.key==="steps"?m.coverageN<m.expected||m.estimated>0:f.key==="durationMin"?m.n<m.expected:false),color=incomplete?"#ac6b16":"#007e70";
-    const caption=escapeHtml(periodLabel(p.key)+": "+(zones?v.map((a,j)=>"Alue "+(j+1)+" "+display(a,"%")).join(" · "):consumerFormat(f.key,values[i]))+(incomplete?" · Vajaa, arvio tai kesken":""));
+    const xx=x(i),m=p.metrics[f.key],incomplete=p.ongoing||(zones?(met?!R.v4Comparable(p.met.coverage):p.z.covered<p.z.expected||p.z.mixed): f.key==="v4Goal"?m.n<m.expected||m.partial>0:f.key==="steps"?m.coverageN<m.expected||m.estimated>0:f.key==="durationMin"?m.n<m.expected:mean?!R.v4Comparable(m):false),color=incomplete?"#ac6b16":"#007e70";
+    const caption=escapeHtml(periodLabel(p.key)+": "+(zones?v.map((a,j)=>stackLabel(j)+" "+display(a,"%")).join(" · "):consumerFormat(f.key,values[i]))+(incomplete?" · Vajaa, arvio tai kesken":"")+(met?" · "+metCoverage(p.met):mean?" · "+v4Note(m):""));
     if(zones){
-      let sum=0;v.forEach((n,j)=>{if(n>0)shapes+='<rect x="'+(xx-dx*.32)+'" y="'+y(sum+n)+'" width="'+dx*.64+'" height="'+(y(sum)-y(sum+n))+'" fill="'+consumerColors[j]+'"><title>'+caption+'</title></rect>';sum+=n;});
+      let sum=0;v.forEach((n,j)=>{if(n>0)shapes+='<rect x="'+(xx-dx*.32)+'" y="'+y(sum+n)+'" width="'+dx*.64+'" height="'+(y(sum)-y(sum+n))+'" fill="'+colors[j]+'"><title>'+caption+'</title></rect>';sum+=n;});
       if(incomplete)shapes+='<circle cx="'+xx+'" cy="'+(T-5)+'" r="3" fill="#ac6b16"><title>'+caption+'</title></circle>';
     }else if(f.line){
       if(last)shapes+='<line x1="'+last.x+'" y1="'+last.y+'" x2="'+xx+'" y2="'+y(v)+'" stroke="'+(incomplete||last.incomplete?"#ac6b16":"#007e70")+'" stroke-width="2.4"'+(incomplete||last.incomplete?' stroke-dasharray="4 3"':'')+'/>';
@@ -1151,7 +1163,8 @@ function trendChart(f,periods,zones=false){
     else shapes+='<rect x="'+(xx-dx*.32)+'" y="'+y(v)+'" width="'+dx*.64+'" height="'+(y(0)-y(v))+'" rx="2" fill="'+color+'"><title>'+caption+'</title></rect>';
   });
   const labels=periods.map((p,i)=>'<text x="'+x(i)+'" y="'+(H-13)+'" text-anchor="middle">'+escapeHtml(p.key.length===4?p.key:p.key.slice(5)+"/"+p.key.slice(2,4))+'</text>').join("");
-  const table='<details><summary>Näytä kaikki arvot</summary><table class="chart-table"><thead><tr><th>Ajanjakso</th>'+(zones?consumerZoneNames.map((_,i)=>'<th>'+(i+1)+'</th>').join(""):'<th>Arvo</th>')+'</tr></thead><tbody>'+periods.map((p,i)=>'<tr><td>'+escapeHtml(historyLabel(p.key))+(p.ongoing?" (kesken)":"")+'</td>'+(zones?(p.z.percent?p.z.percent.map(v=>'<td>'+display(v,"%")+'</td>').join(""):'<td colspan="5">—</td>'):'<td>'+consumerFormat(f.key,values[i])+'</td>')+'</tr>').join("")+'</tbody></table>'+(zones?'<p class="fineprint">'+periods.map(p=>escapeHtml(historyLabel(p.key)+": "+zoneCoverage(p.z))).join("<br>")+'</p>':"")+'</details>';
+  const table='<details><summary>Näytä kaikki arvot</summary><table class="chart-table"><thead><tr><th>Ajanjakso</th>'+(zones?names.map((name,i)=>'<th>'+(met?name:i+1)+'</th>').join(""):'<th>Arvo</th>')+'</tr></thead><tbody>'+periods.map((p,i)=>'<tr><td>'+escapeHtml(historyLabel(p.key))+(p.ongoing?" (kesken)":"")+'</td>'+(zones?(stackData(p).percent?stackData(p).percent.map(v=>'<td>'+display(v,"%")+'</td>').join(""):'<td colspan="'+names.length+'">'+(met&&p.met.total===0?"Ei aktiivista aikaa":"—")+'</td>'):'<td>'+consumerFormat(f.key,values[i])+'</td>')+'</tr>').join("")+'</tbody></table>'+(zones||mean?'<p class="fineprint">'+periods.map(p=>escapeHtml(historyLabel(p.key)+": "+(met?metCoverage(p.met):mean?v4Note(p.metrics.v4MeanMet):zoneCoverage(p.z)))).join("<br>")+'</p>':"")+'</details>';
+  if(!hasValues)return '<p class="muted">'+(met&&periods.some(p=>p.met.total===0)?"Ei aktiivista MET-aikaa valitulla ajanjaksolla.":"Ei MET-mittaustietoja valitulla ajanjaksolla.")+'</p>'+table;
   return '<div class="consumer-chart-scroll"><svg class="consumer-chart" style="width:'+W+'px" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escapeHtml(f.name+" ("+f.unit+")")+'">'+grid+shapes+labels+'</svg></div>'+table;
 }
 function renderConsumerTrends(){
@@ -1167,7 +1180,7 @@ function renderConsumerTrends(){
     while(key<=last){const r=R.range("month",key);selected.push(all.get(key)||{key,...r,ongoing:r.end===R.localToday(),metrics:R.summarize([],[],r.start,r.end).metrics});const [yy,mm]=key.split("-").map(Number);key=new Date(Date.UTC(yy,mm,1)).toISOString().slice(0,7);}
     periods=selected;
   }
-  periods=periods.map(p=>({...p,z:zoneSummary(p.start,p.end)}));
+  periods=periods.map(p=>({...p,z:zoneSummary(p.start,p.end),met:R.metDistribution(p.metrics)}));
   const last=periods.at(-1);
   let html='<p class="muted">'+escapeHtml(periodLabel(periods[0].key)+" – "+periodLabel(last.key))+'</p><p class="fineprint">Oranssi = vajaa tai kesken (askelissa myös arvio). Aukko = ei tietoa. Kuvaajia voi vierittää sivusuunnassa.</p>';
   for(const f of trendFields){
@@ -1175,6 +1188,9 @@ function renderConsumerTrends(){
     html+='<article class="card"><h3>'+f.name+'</h3>'+heroHtml(consumerFormat(f.key,v),escapeHtml(periodLabel(last.key)))+'<p class="muted">'+(f.key==="v4Goal"?"Korjattu arvio · päiväkeskiarvo":f.unit)+'</p>'+trendChart(f,periods)+'</article>';
   }
   html+='<article class="card"><h3>Harjoitusten sykealuejakauma</h3><p class="muted">Osuus viidelle sykealueelle kirjatusta ajasta</p><div class="consumer-chart-legend">'+consumerZoneNames.map((n,i)=>'<span><i class="summary-zone-dot" style="background:'+consumerColors[i]+'"></i>'+(i+1)+' '+n+'</span>').join("")+'</div>'+trendChart({key:"zones",name:"Sykealuejakauma",unit:"%"},periods,true)+'</article>';
+  html+='<article class="card"><h3>MET-aktiivisuuden prosenttijakauma</h3><p class="muted">Osuus aktiivisesta MET-ajasta (yli 1,5 MET), ei Polar-aktiivisuusluokista. Jos aktiivista aikaa ei ole, jakauma jää tyhjäksi.</p><div class="consumer-chart-legend met-chart-legend">'+metZoneNames.map((name,i)=>'<div><i class="summary-zone-dot" style="background:'+metColors[i]+'"></i><div><strong>'+name+'</strong><small>'+escapeHtml(metDescriptions[i])+'</small></div></div>').join("")+'</div>'+trendChart({key:"metZones",name:"MET-aktiivisuuden prosenttijakauma",unit:"%"},periods,"met")+'</article>';
+  const mean={key:"v4MeanMet",name:"Keskimääräinen MET",unit:"MET",line:true};
+  html+='<article class="card"><h3>'+mean.name+'</h3>'+heroHtml(consumerFormat(mean.key,consumerMetric(mean.key,last.metrics)),escapeHtml(periodLabel(last.key)))+'<p class="muted">Koko mitatun ajan kestolla painotettu keskiarvo.</p>'+trendChart(mean,periods)+'<p class="fineprint">MET-aineiston ajallinen kattavuus ei välttämättä vastaa kellon ranteessaoloaikaa. Puuttuvaa mittausta ei täydennetä.</p></article>';
   target.innerHTML=html;
 }
 function refreshConsumer(){

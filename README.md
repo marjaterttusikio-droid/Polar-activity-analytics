@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.7.5
+# Polar Activity Analytics 2.8.0
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.7.5. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.8.0. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,41 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 11 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.7.5.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.8.0.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uusi käyttöliittymä 2.8.0
+
+- Sovellus avautuu lukituksen jälkeen uudelle etusivulle. Kuukauden kortti
+  näyttää uusimman aineistoa sisältävän kuukauden päiväkeskiarvot.
+- Kuukausiyhteenveto näyttää aktiivisuustavoitteen, aktiivisen ajan, askeleet,
+  harjoitusmäärän ja -keston, sykealueet sekä lajit. Neljälle sovitulle
+  mittarille näytetään rinnakkain edellinen kuukausi ja kolmen edellisen
+  kuukauden keskiarvo. Keskeneräinen kuukausi vertautuu vastaaviin
+  kalenteripäiviin (lyhyempi kuukausi päättyy kuukauden viimeiseen päivään).
+  Päiväkeskiarvot painotetaan tunnetuilla päivillä, harjoitusmäärät ja kestot
+  ovat kuukausikeskiarvoja. Jos jonkin vertailukuukauden mittari puuttuu,
+  koko kolmen kuukauden vertailu jää näyttämättä. Vajaita harjoituskestoja
+  ei vertailla. Muutokset lasketaan pyöristämättömistä arvoista.
+- Vuosiyhteenveto näyttää aktiivisen ajan ja askeleiden summat ja päiväkeskiarvot,
+  aktiivisuustavoitteen, harjoitusmäärän ja keston sekä sykealue- ja lajijakauman.
+- Kehityskuvaajissa on viisi sovittua mittaria, yhteinen 6/12/24 kuukauden
+  aikaväli tai kaikki kuukaudet/vuodet. Aikaväli päättyy uusimpaan tallennettuun
+  jaksoon. Ei tietoa = aukko; kuvaajien tarkat arvot voi avata.
+- Sykealuejakauma painotetaan viidelle sykealueelle tallennettujen kestojen
+  mukaan, ei harjoitusten lukumäärän tai harjoituskohtaisten prosenttien mukaan.
+  Mahdollisia alueiden ulkopuolisia aikoja ei lasketa mukaan prosenttijakaumaan.
+  Omat sykerajat käytetään, jos sykehistogrammi on saatavilla, muuten käytetään
+  Polarin alueita. Eri sykerajoista ja puutteellisista aineistoista ilmoitetaan.
+- Testi- ja kehitysympäristö säilyttää version 2.7.5 yksityiskohtaiset päivä-,
+  viikko-, harjoitus-, kuukausi-, vuosi- ja historiaraportit. Omat tiedot
+  löytyvät myös etusivulta. Molemmat näkymät käyttävät samaa salattua
+  tietokantaa. Ei tietokantamuutosta, uusia tallennettavia tietoja,
+  esimerkkiaineistoa tai muutoksia kertoimiin. Lukitus tyhjentää myös uusien
+  näkymien sisällöt selaimen näkyvästä käyttöliittymästä.
+- V4-tietoja ei tarvitse tuoda uudelleen. Jos sykealuetietoa ei ole tallennettu,
+  se voidaan tarvittaessa täydentää nykyisellä Polar-historiatuonnin toiminnolla
+  "Täydennä harjoitusten laji- ja syketiedot".
 
 ## Tuo V4-kuukaudet
 
@@ -84,9 +117,10 @@ Raaka-arvot, kalorikerroin 0,8443, salaus ja varmuuskopiot säilyvät ennallaan.
 
 ## Jatkokehitys
 
-- Seuraava pääpaino: käyttöliittymän kehittäminen. Nykyinen näkymä voidaan
-  säilyttää erillisenä testinäkymänä ja uusi käyttöliittymä rakentaa samojen
-  tietojen ja laskentafunktioiden päälle.
+- Toteutettu 2.8.0: etusivu, kuukausi- ja vuosiyhteenvedot, viisi kehityskuvaajaa
+  sekä erillinen testi- ja kehitysympäristö. Seuraavaksi puhelinkäyttötestaus,
+  visuaalisen ulkoasun ja käytettävyyden hienosäätö. Mahdollinen lisäominaisuus:
+  kolmen kuukauden liukuva keskiarvoviiva kehityskuvaajiin.
 - Aktiivisuustavoitteen kertoimen 0,3323 tarkentaminen useampien Flow-kuukausien
   perusteella. Säilytetään yhteinen kerroin kaikille vuosille. Validoidaan
   arvio myös kuukausilla, joita ei käytetä kertoimen sovitukseen. Tutkitaan

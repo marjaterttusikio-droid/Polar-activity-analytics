@@ -26,6 +26,7 @@ function dateLabel(date){return new Date(date+"T12:00:00").toLocaleDateString("f
 const R=window.PolarReports,V4=window.PolarV4;
 let localDaily=[],localWorkouts=[],localCorrections=[],localHrLimits=null,localV4Weight=null,localV4Factor=V4.DEFAULT_FACTOR,reportPeriod="month",reportSelection={};
 let historyPeriod="year";
+let consumerView="dashboard",technicalMode=false,newSelections={month:null,year:null},trendSelection="12";
 let homeDay=null,dayGesture=null;
 const $=id=>document.getElementById(id);
 const valid=R.number;
@@ -50,7 +51,7 @@ function render(){
   renderWorkouts(localWorkouts);
   setupReportDates();renderReport();
   renderHistory();
-  renderCoverage();renderV4Coverage();renderFlowMonth();
+  renderCoverage();renderV4Coverage();renderFlowMonth();renderDashboard();refreshConsumer();
 }
 // Calendar navigation uses civil dates; DST and month/year boundaries do not skip days.
 function shiftDay(day,offset){
@@ -235,6 +236,12 @@ function renderWorkouts(rows){
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function switchTab(name){
+  if(name==="dev"){technicalMode=true;name="home"}
+  else if(["dashboard","summary-month","summary-year","trends"].includes(name))technicalMode=false;
+  else if(name!=="data")technicalMode=true;
+  consumerView=name;
+  $("mainBackBar").hidden=name==="dashboard";
+  $("technicalTabs").hidden=!technicalMode;
   const isReport=name==="reports-month"||name==="reports-year";
   if(name==="data"&&session)renderCoverage();
   if(name==="history"&&session)renderHistory();
@@ -248,8 +255,14 @@ function switchTab(name){
     b.classList.toggle("active",active);b.setAttribute("aria-current",active?"page":"false");
   });
   document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===(isReport?"reports":name)));
+  if(session)refreshConsumer();
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+document.querySelectorAll(".dashboard-link").forEach(b=>b.addEventListener("click",()=>{
+  if(!deadlineCheck())return;
+  switchTab(b.dataset.view);if(typeof window.scrollTo==="function")window.scrollTo(0,0);
+}));
+
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;document.getElementById("installBtn").hidden=false});
 document.getElementById("installBtn").addEventListener("click",async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();deferredPrompt=null;document.getElementById("installBtn").hidden=true});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
@@ -509,6 +522,10 @@ function clearImport(){
   $("importPasswordRow").hidden=true;$("importBtn").disabled=true;
 }
 function clearRenderedData(){
+  newSelections={month:null,year:null};trendSelection="12";consumerView="dashboard";technicalMode=false;
+  for(const id of ["summaryMonthContent","summaryYearContent","trendContent","summaryMonth","summaryYear"])$(id).innerHTML="";
+  for(const id of ["dashMonthLabel","dashGoal","dashSteps"])$(id).textContent="";
+  $("trendRange").value="12";
   localDaily=[];localWorkouts=[];localCorrections=[];localHrLimits=null;localV4Weight=null;localV4Factor=V4.DEFAULT_FACTOR;reportSelection={};homeDay=null;dayGesture=null;
   $("dayPicker").value="";$("dayPicker").min="";$("dayPicker").max="";$("weeklyChart").setAttribute("aria-label","");
   for(const id of ["v4Day","v4Week","weeklyChart","workoutList","reportContent","historyContent","coverageContent","v4Coverage","v4ImportResult","reportDate","compareDate"])$(id).innerHTML="";
@@ -543,12 +560,12 @@ function touchVault(){
   lastActivity=Date.now();scheduleIdle();
 }
 for(const event of ["pointerdown","keydown","touchstart","scroll"]){document.addEventListener(event,touchVault,{capture:true,passive:true})}
-document.addEventListener("visibilitychange",()=>{if(session){if(deadlineCheck()){scheduleIdle();renderHomeDay();renderCoverage()}}});
-window.addEventListener("pageshow",()=>{if(session&&deadlineCheck()){scheduleIdle();renderHomeDay();renderCoverage()}});
+document.addEventListener("visibilitychange",()=>{if(session){if(deadlineCheck()){scheduleIdle();renderHomeDay();renderCoverage();renderDashboard();refreshConsumer()}}});
+window.addEventListener("pageshow",()=>{if(session&&deadlineCheck()){scheduleIdle();renderHomeDay();renderCoverage();renderDashboard();refreshConsumer()}});
 window.addEventListener("pagehide",()=>{lockVault()});
 function activateSession(opened){
   session=opened;vaultExists=true;lastActivity=Date.now();
-  try{render()}
+  try{render();switchTab("dashboard")}
   catch(_){lockVault("Tietojen näyttäminen epäonnistui. Salattuja tietoja ei poistettu.");return}
   $("lockScreen").hidden=true;$("appShell").hidden=false;$("appShell").inert=false;
   $("vaultPassword").value="";$("vaultConfirm").value="";
@@ -649,15 +666,15 @@ $("v4Import").addEventListener("click",async()=>{
       await new Promise(resolve=>setTimeout(resolve,0));
     }
     if(session!==current||!deadlineCheck())return;
-    if(!rows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: ei tallennettavia mittauksia.");return}
+    if(!rows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows);
-    if(!merged.updated){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: tunnistetut tiedot jo tallessa. Katso mittausten kattavuus alta.");return}
+    if(!merged.updated){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: tunnistetut tiedot jo tallessa. Katso mittausten kattavuus alta.");return}
     const days=new Set(rows.map(r=>r.date)).size,met=new Set(rows.filter(r=>r.v4.metMinutes!==undefined).map(r=>r.date)).size;
-    showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: "+merged.updated+" täydennettävää päivää.");
-    if(!confirm("V4: "+months.size+" kuukautta, "+days+(expected?"/"+expected:"")+" päivää, MET-dataa "+met+" päivältä. Täydennetään "+merged.filledSteps+" puuttuvaa askelpäivää. Vanhoja askelia tai harjoituksia ei korvata. Tallennetaanko salattuna?")){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: tallennus peruttu.");return}
+    showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: "+merged.updated+" täydennettävää päivää.");
+    if(!confirm("V4: "+months.size+" kuukautta, "+days+(expected?"/"+expected:"")+" päivää, MET-dataa "+met+" päivältä. Täydennetään "+merged.filledSteps+" puuttuvaa askelpäivää. Vanhoja askelia tai harjoituksia ei korvata. Tallennetaanko salattuna?")){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: tallennus peruttu.");return}
     if(session!==current||!deadlineCheck())return;
-    if(await saveData(merged.data,current)){showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: "+merged.updated+" päivää tallennettu salattuna.");toast("V4-aktiivisuustiedot tallennettu salattuna.")};
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.7.5: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+    if(await saveData(merged.data,current)){showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: "+merged.updated+" päivää tallennettu salattuna.");toast("V4-aktiivisuustiedot tallennettu salattuna.")};
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.8.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 async function saveV4Weight(clear=false){
@@ -992,6 +1009,183 @@ $("polarSave").addEventListener("click",async()=>{
   }catch(err){if(session===current)toast("Tallennus epäonnistui: "+(err?.message||"Tuntematon virhe."))}
   finally{mutationBusy=false;if(session===current&&polarPreview){$("polarYear").disabled=false;$("polarFiles").disabled=false;$("polarDiagMonth").disabled=false;$("polarSave").disabled=false;$("polarScan").disabled=false;$("polarCheckActivity").disabled=false;$("polarDiagnose").disabled=false;$("polarRepairSports").disabled=false}}
 });
+/* 2.8 – read-only consumer views. No new persisted data or network requests. */
+const consumerColors=["#83969f","#4a91c6","#35a686","#e1a342","#da6475"];
+const consumerZoneNames=["Erittäin kevyt","Kevyt","Kohtalainen","Rasittava","Erittäin rasittava"];
+const whole=n=>n==null?"—":Number(n).toLocaleString("fi-FI",{maximumFractionDigits:0});
+function consumerKeys(period){
+  const today=R.localToday(),dates=[...localDaily,...localWorkouts,...localCorrections.map(c=>({date:c.month+"-01"}))].map(r=>r.date).filter(d=>R.validDate(d)&&d<=today).sort();
+  if(!dates.length)return [];
+  let k=R.keyFor(period,dates[0]),end=R.keyFor(period,today),keys=[];
+  while(k<=end){keys.push(k);const [y,m=1]=k.split("-").map(Number);k=period==="year"?String(y+1):new Date(Date.UTC(y,m,1)).toISOString().slice(0,7);}
+  return keys.reverse();
+}
+function latestConsumerKey(period){
+  const today=R.localToday(),dates=[...localDaily,...localWorkouts,...localCorrections.map(c=>({date:c.month+"-01"}))].map(r=>r.date).filter(d=>R.validDate(d)&&d<=today).sort();
+  return dates.length?R.keyFor(period,dates.at(-1)):null;
+}
+function consumerSummary(period,key){
+  const r=R.range(period,key,R.localToday());
+  const data=R.summarize(localDaily,localWorkouts,r.start,r.end,localCorrections);
+  return {...r,key,data,ongoing:r.end===R.localToday()};
+}
+function renderDashboard(){
+  const key=latestConsumerKey("month");
+  $("dashMonthLabel").textContent=key?periodLabel(key)+(R.range("month",key).end===R.localToday()?" · kesken":""):"Ei vielä tallennettuja tietoja";
+  const m=key?consumerSummary("month",key).data.metrics:null;
+  $("dashGoal").textContent=m?.v4Goal.avg!=null?whole(m.v4Goal.avg)+" %":"—";
+  $("dashSteps").textContent=m?.steps.avg!=null?whole(m.steps.avg):"—";
+}
+function consumerFormat(key,n,baseline=false){
+  if(n==null)return "—";
+  if(key==="v4Goal")return whole(n)+" %";
+  if(key==="steps")return whole(n)+(baseline?" / pv":"");
+  if(key==="count")return (baseline?display(n):whole(n))+" kpl";
+  if(key==="durationMin"||key==="v4ActiveMin")return duration(n);
+  return whole(n);
+}
+function consumerMetric(key,m){
+  return key==="steps"||key==="v4Goal"?m[key].avg:m[key].total;
+}
+function comparisonHtml(key,selected,comparisons){
+  const m=selected.data.metrics,cur=consumerMetric(key,m),canCompare=key!=="durationMin"||m.durationMin.n===m.durationMin.expected;
+  const rows=comparisons.rows;
+  const lastLabel=periodLabel(rows[0].key),threeLabel=rows[2].key.slice(5)+"/"+rows[2].key.slice(0,4)+"–"+rows[0].key.slice(5)+"/"+rows[0].key.slice(0,4)+" · ka.";
+  function box(label,list){
+    const value=R.comparisonValue(key,list),c=canCompare?R.change(cur,value):null;
+    let change="—",detail="",down=false;
+    if(c){
+      down=c.absolute<0;
+      const sign=c.absolute===0?"":down?"−":"+",abs=Math.abs(c.absolute);
+      if(key==="v4Goal")change=sign+whole(abs)+" %-yks.";
+      else{
+        const percent=c.percent===null?null:display(Math.abs(c.percent))+" %";
+        change=percent===null?"% ei laskettavissa":sign+percent;
+        const unit=key==="steps"?" askelta / pv":key==="count"?" kpl":"";
+        detail=sign+(key==="durationMin"?duration(abs):key==="steps"?whole(abs):display(abs))+unit;
+      }
+    }
+    const incomplete=list.some(r=>{const x=r.data.metrics[key];return key==="v4Goal"?x.n<x.expected||x.partial>0:key==="steps"?x.coverageN<x.expected:false});
+    return '<div><small>'+escapeHtml(label)+'</small><span class="reference">'+consumerFormat(key,value,true)+(list.length>1&&(key==="count"||key==="durationMin")&&value!=null?" / kk":"")+'</span><div class="summary-change'+(down?' down':'')+'">'+change+(detail?'<small>'+detail+'</small>':'')+'</div>'+(value==null?'<small>Vertailutieto puuttuu</small>':incomplete?'<small>Vajaa aineisto</small>':"")+'</div>';
+  }
+  return '<div class="summary-compare">'+box(lastLabel,[rows[0]])+box(threeLabel,rows)+'</div>';
+}
+function zoneSummary(start,end){
+  const w=localWorkouts.filter(w=>w.date>=start&&w.date<=end);
+  return R.zoneDistribution(w,localHrLimits,P.sanitizeHistogram,P.sanitizeZones);
+}
+function zoneCoverage(z){
+  return z.covered+"/"+z.expected+" harjoituksesta sykealueaikaa · "+formatZoneTime(z.total)+(z.mixed?" · Eri sykerajoja tai laskentatapoja.":"")+(z.outside>0?" · Alueiden ulkopuolella "+formatZoneTime(z.outside)+" (ei mukana jakaumassa).":"");
+}
+function zonePanel(z){
+  let html='<article class="card"><h3>Harjoitusten sykealueet</h3>';
+  if(!z.percent)return html+'<p class="muted">Ei tallennettua sykealueaikaa. Tietoja voi täydentää Omat tiedot -näkymässä.</p><p class="fineprint">'+escapeHtml(zoneCoverage(z))+'</p></article>';
+  html+='<p class="muted">Osuus viidelle sykealueelle kirjatusta ajasta</p><div class="summary-zone-stack" role="img" aria-label="'+escapeHtml(z.percent.map((v,i)=>"Alue "+(i+1)+": "+display(v,"%")).join(", "))+'">'+z.percent.map((v,i)=>'<span style="width:'+v+'%;background:'+consumerColors[i]+'"></span>').join("")+'</div>';
+  html+=z.percent.map((v,i)=>'<div class="summary-zone-row"><span class="summary-zone-dot" style="background:'+consumerColors[i]+'"></span><span>'+(i+1)+' · '+consumerZoneNames[i]+'</span><strong>'+display(v,"%")+'</strong><span class="zone-time">'+formatZoneTime(z.seconds[i])+'</span></div>').join("");
+  return html+'<p class="fineprint">'+escapeHtml(zoneCoverage(z))+'</p></article>';
+}
+function sportPanel(s){
+  const total=s.sports.reduce((n,x)=>n+x.count,0);
+  return '<article class="card"><h3>Harjoitukset lajeittain</h3>'+(total?s.sports.map(x=>'<div class="summary-sport"><span>'+escapeHtml(x.name)+'</span><strong>'+x.count+' kpl</strong><div class="summary-sport-track"><i style="width:'+100*x.count/total+'%"></i></div></div>').join("")+'<p class="fineprint">Palkit: osuus '+total+' kirjatusta harjoituksesta.</p>':'<p class="muted">Ei kirjattuja harjoituksia.</p>')+'</article>';
+}
+function pairHtml(labelA,valueA,labelB,valueB){
+  return '<div class="summary-pair"><div><span class="summary-label">'+labelA+'</span><strong class="summary-big">'+valueA+'</strong></div><div><span class="summary-label">'+labelB+'</span><strong class="summary-big">'+valueB+'</strong></div></div>';
+}
+function heroHtml(value,label){return '<div class="summary-hero"><strong class="summary-big">'+value+'</strong><span class="summary-label">'+label+'</span></div>'}
+function renderConsumerSummary(period){
+  const id=period==="month"?"summaryMonth":"summaryYear",el=$(id),target=$(id+"Content"),keys=consumerKeys(period);
+  if(!keys.length){el.innerHTML="";el.disabled=true;target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja. Tuo Polar-tiedot Omat tiedot -näkymässä.</p></article>';return}
+  el.disabled=false;
+  const key=keys.includes(newSelections[period])?newSelections[period]:latestConsumerKey(period);
+  newSelections[period]=key;el.innerHTML=keys.map(k=>'<option value="'+k+'">'+escapeHtml(periodLabel(k))+'</option>').join("");el.value=key;
+  const p=consumerSummary(period,key),m=p.data.metrics,monthly=period==="month";
+  const comparison=monthly?R.monthComparisons(key,localDaily,localWorkouts,localCorrections):null;
+  const note='<p class="muted">'+niceDate(p.start)+' – '+niceDate(p.end)+(p.ongoing?' · Keskeneräinen jakso':'')+'</p>';
+  const durationKnown=m.durationMin.n===m.durationMin.expected;
+  const summaryNote='<p class="fineprint">Harjoitukset: kirjatut suoritukset · kesto tiedossa '+m.durationMin.n+'/'+m.durationMin.expected+'.'+(durationKnown?'':' Kesto on vajaa.')+'</p>';
+  const goal='<div class="summary-goal"><span>Aktiivisuustavoite / päivä<br><small>Korjattu arvio</small></span><strong>'+consumerFormat("v4Goal",m.v4Goal.avg)+'</strong></div><p class="fineprint">'+escapeHtml(goalNote(m.v4Goal))+'</p>';
+  let html=note;
+  if(monthly){
+    if(comparison.matched)html+='<p class="fineprint">Keskeneräistä kuukautta verrataan edellisten kuukausien vastaaviin kalenteripäiviin (lyhyempi kuukausi rajataan loppuunsa).</p>';
+    html+='<article class="card"><h3>Aktiivisuustavoite</h3>'+heroHtml(consumerFormat("v4Goal",m.v4Goal.avg),"Päiväkeskiarvo · korjattu MET-arvio")+comparisonHtml("v4Goal",p,comparison)+'<div class="summary-subline"><span>Aktiivinen aika (MET-arvio)</span><strong>'+duration(m.v4ActiveMin.total)+'</strong></div><div class="summary-subline"><span>Keskimäärin / päivä</span><strong>'+duration(m.v4ActiveMin.avg)+'</strong></div><p class="fineprint">'+escapeHtml(goalNote(m.v4Goal))+' · Aktiivisen ajan kattavuus: '+escapeHtml(v4Note(m.v4ActiveMin))+'</p></article>';
+    html+='<article class="card"><h3>Askeleet</h3>'+heroHtml(whole(m.steps.avg),"Keskimäärin / päivä")+comparisonHtml("steps",p,comparison)+'<div class="summary-subline"><span>Askeleet yhteensä</span><strong>'+whole(m.steps.total)+'</strong></div><p class="fineprint">'+m.steps.coverageN+'/'+m.steps.expected+' päivää'+(m.steps.estimated?' · '+m.steps.estimated+' arviota':'')+(m.steps.correctedMonths?' · Flow-summa':'')+'</p></article>';
+    html+='<article class="card"><h3>Harjoitukset</h3>'+pairHtml("Harjoituksia",consumerFormat("count",m.count.total),"Kokonaiskesto",duration(m.durationMin.total))+'<h4 class="summary-compare-title">Harjoitusmäärän vertailu</h4>'+comparisonHtml("count",p,comparison)+'<h4 class="summary-compare-title">Harjoituskeston vertailu</h4>'+comparisonHtml("durationMin",p,comparison)+summaryNote+'</article>';
+  }else{
+    html+='<article class="card"><h3>Aktiivinen aika (MET-arvio)</h3>'+pairHtml("Vuoden aikana",duration(m.v4ActiveMin.total),"Keskimäärin / päivä",duration(m.v4ActiveMin.avg))+goal+'<p class="fineprint">Aktiivisen ajan kattavuus: '+escapeHtml(v4Note(m.v4ActiveMin))+'</p></article>';
+    html+='<article class="card"><h3>Askeleet</h3>'+pairHtml("Vuoden aikana",whole(m.steps.total),"Keskimäärin / päivä",whole(m.steps.avg))+'<p class="fineprint">'+m.steps.coverageN+'/'+m.steps.expected+' päivää'+(m.steps.estimated?' · '+m.steps.estimated+' arviota':'')+(m.steps.correctedMonths?' · Flow-summa '+m.steps.correctedMonths+' kk':'')+'</p></article>';
+    html+='<article class="card"><h3>Harjoitukset</h3>'+pairHtml("Harjoituksia",consumerFormat("count",m.count.total),"Kokonaiskesto",duration(m.durationMin.total))+summaryNote+'</article>';
+  }
+  html+=zonePanel(zoneSummary(p.start,p.end))+sportPanel(p.data);
+  html+='<p class="fineprint">Päiväkeskiarvot perustuvat saatavilla oleviin päiviin; Flow-kuukausisummat koko kuukauteen. '+(monthly?"Kolmen kuukauden päiväkeskiarvot painotetaan tunnetuilla päivillä; harjoitusmäärä ja kesto ovat kuukausikeskiarvoja. Jos jokin vertailukuukausi puuttuu, kolmen kuukauden vertailua ei lasketa. Muutokset lasketaan pyöristämättömistä arvoista. ":"")+'Puuttuvaa mittausta ei tulkita nollaksi.</p>';
+  target.innerHTML=html;
+}
+const trendFields=[
+  {key:"v4Goal",name:"Aktiivisuustavoite",unit:"%",line:true,avg:true},
+  {key:"steps",name:"Askeleiden päiväkeskiarvo",unit:"askelta / pv",line:true,avg:true},
+  {key:"count",name:"Harjoitusten määrä",unit:"kpl",line:false,avg:false},
+  {key:"durationMin",name:"Harjoitusten kokonaiskesto",unit:"h",line:false,avg:false}
+];
+function trendChart(f,periods,zones=false){
+  const values=periods.map(p=>zones?p.z.percent:consumerMetric(f.key,p.metrics));
+  // Workouts without durations never become zero; partial duration is shown as partial.
+  if(!values.some(v=>v!==null))return '<p class="muted">Ei mittaustietoja valitulla ajanjaksolla.</p>';
+  const raw=values.map(v=>v===null||zones?v:f.key==="durationMin"?v/60:v);
+  const known=raw.filter(v=>v!==null),maxValue=zones?100:Math.max(f.key==="v4Goal"?125:1,...known);
+  const scale=Math.pow(10,Math.floor(Math.log10(maxValue))),max=zones?100:f.key==="count"?Math.max(4,Math.ceil(maxValue/4)*4):Math.ceil(maxValue/scale*2)/2*scale;
+  const W=Math.max(350,periods.length*48+70),H=198,L=57,RR=14,T=17,B=35,pw=W-L-RR,ph=H-T-B,dx=pw/periods.length,x=i=>L+dx*(i+.5),y=v=>T+ph*(1-v/max);
+  const grid=[0,.25,.5,.75,1].map(t=>'<line x1="'+L+'" y1="'+y(max*t)+'" x2="'+(W-RR)+'" y2="'+y(max*t)+'" stroke="#e4eaf0"/><text x="'+(L-5)+'" y="'+(y(max*t)+4)+'" text-anchor="end">'+escapeHtml(display(max*t))+'</text>').join("");
+  let shapes="",last=null;
+  if(f.key==="v4Goal")shapes='<line x1="'+L+'" x2="'+(W-RR)+'" y1="'+y(100)+'" y2="'+y(100)+'" stroke="#617586" stroke-dasharray="4 4"/><text x="'+(W-RR-3)+'" y="'+(y(100)-5)+'" text-anchor="end">100 % tavoite</text>';
+  periods.forEach((p,i)=>{
+    const v=raw[i];if(v===null){last=null;return;}
+    const xx=x(i),m=p.metrics[f.key],incomplete=p.ongoing||(zones?p.z.covered<p.z.expected||p.z.mixed: f.key==="v4Goal"?m.n<m.expected||m.partial>0:f.key==="steps"?m.coverageN<m.expected||m.estimated>0:f.key==="durationMin"?m.n<m.expected:false),color=incomplete?"#ac6b16":"#007e70";
+    const caption=escapeHtml(periodLabel(p.key)+": "+(zones?v.map((a,j)=>"Alue "+(j+1)+" "+display(a,"%")).join(" · "):consumerFormat(f.key,values[i]))+(incomplete?" · Vajaa, arvio tai kesken":""));
+    if(zones){
+      let sum=0;v.forEach((n,j)=>{if(n>0)shapes+='<rect x="'+(xx-dx*.32)+'" y="'+y(sum+n)+'" width="'+dx*.64+'" height="'+(y(sum)-y(sum+n))+'" fill="'+consumerColors[j]+'"><title>'+caption+'</title></rect>';sum+=n;});
+      if(incomplete)shapes+='<circle cx="'+xx+'" cy="'+(T-5)+'" r="3" fill="#ac6b16"><title>'+caption+'</title></circle>';
+    }else if(f.line){
+      if(last)shapes+='<line x1="'+last.x+'" y1="'+last.y+'" x2="'+xx+'" y2="'+y(v)+'" stroke="'+(incomplete||last.incomplete?"#ac6b16":"#007e70")+'" stroke-width="2.4"'+(incomplete||last.incomplete?' stroke-dasharray="4 3"':'')+'/>';
+      shapes+='<circle cx="'+xx+'" cy="'+y(v)+'" r="3.5" fill="'+color+'"><title>'+caption+'</title></circle>';
+      last={x:xx,y:y(v),incomplete};
+    }else if(v===0)shapes+='<circle cx="'+xx+'" cy="'+y(0)+'" r="3" fill="'+color+'"><title>'+caption+'</title></circle>';
+    else shapes+='<rect x="'+(xx-dx*.32)+'" y="'+y(v)+'" width="'+dx*.64+'" height="'+(y(0)-y(v))+'" rx="2" fill="'+color+'"><title>'+caption+'</title></rect>';
+  });
+  const labels=periods.map((p,i)=>'<text x="'+x(i)+'" y="'+(H-13)+'" text-anchor="middle">'+escapeHtml(p.key.length===4?p.key:p.key.slice(5)+"/"+p.key.slice(2,4))+'</text>').join("");
+  const table='<details><summary>Näytä kaikki arvot</summary><table class="chart-table"><thead><tr><th>Ajanjakso</th>'+(zones?consumerZoneNames.map((_,i)=>'<th>'+(i+1)+'</th>').join(""):'<th>Arvo</th>')+'</tr></thead><tbody>'+periods.map((p,i)=>'<tr><td>'+escapeHtml(historyLabel(p.key))+(p.ongoing?" (kesken)":"")+'</td>'+(zones?(p.z.percent?p.z.percent.map(v=>'<td>'+display(v,"%")+'</td>').join(""):'<td colspan="5">—</td>'):'<td>'+consumerFormat(f.key,values[i])+'</td>')+'</tr>').join("")+'</tbody></table>'+(zones?'<p class="fineprint">'+periods.map(p=>escapeHtml(historyLabel(p.key)+": "+zoneCoverage(p.z))).join("<br>")+'</p>':"")+'</details>';
+  return '<div class="consumer-chart-scroll"><svg class="consumer-chart" style="width:'+W+'px" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escapeHtml(f.name+" ("+f.unit+")")+'">'+grid+shapes+labels+'</svg></div>'+table;
+}
+function renderConsumerTrends(){
+  $("trendRange").value=trendSelection;
+  const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
+  const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
+  let periods=h.periods;
+  if(/^\d+$/.test(trendSelection)){
+    const count=Number(trendSelection);let key=periods.at(-1).key;
+    for(let i=1;i<count;i++)key=R.previousKey("month",key);
+    // Keep exactly the requested calendar window, including absent months before the first record.
+    const all=new Map(periods.map(p=>[p.key,p])),last=periods.at(-1).key,selected=[];
+    while(key<=last){const r=R.range("month",key);selected.push(all.get(key)||{key,...r,ongoing:r.end===R.localToday(),metrics:R.summarize([],[],r.start,r.end).metrics});const [yy,mm]=key.split("-").map(Number);key=new Date(Date.UTC(yy,mm,1)).toISOString().slice(0,7);}
+    periods=selected;
+  }
+  periods=periods.map(p=>({...p,z:zoneSummary(p.start,p.end)}));
+  const last=periods.at(-1);
+  let html='<p class="muted">'+escapeHtml(periodLabel(periods[0].key)+" – "+periodLabel(last.key))+'</p><p class="fineprint">Oranssi = vajaa tai kesken (askelissa myös arvio). Aukko = ei tietoa. Kuvaajia voi vierittää sivusuunnassa.</p>';
+  for(const f of trendFields){
+    const v=consumerMetric(f.key,last.metrics);
+    html+='<article class="card"><h3>'+f.name+'</h3>'+heroHtml(consumerFormat(f.key,v),escapeHtml(periodLabel(last.key)))+'<p class="muted">'+(f.key==="v4Goal"?"Korjattu arvio · päiväkeskiarvo":f.unit)+'</p>'+trendChart(f,periods)+'</article>';
+  }
+  html+='<article class="card"><h3>Harjoitusten sykealuejakauma</h3><p class="muted">Osuus viidelle sykealueelle kirjatusta ajasta</p><div class="consumer-chart-legend">'+consumerZoneNames.map((n,i)=>'<span><i class="summary-zone-dot" style="background:'+consumerColors[i]+'"></i>'+(i+1)+' '+n+'</span>').join("")+'</div>'+trendChart({key:"zones",name:"Sykealuejakauma",unit:"%"},periods,true)+'</article>';
+  target.innerHTML=html;
+}
+function refreshConsumer(){
+  if(consumerView==="summary-month")renderConsumerSummary("month");
+  if(consumerView==="summary-year")renderConsumerSummary("year");
+  if(consumerView==="trends")renderConsumerTrends();
+}
+$("summaryMonth").addEventListener("change",()=>{if(deadlineCheck()){newSelections.month=$("summaryMonth").value;renderConsumerSummary("month")}});
+$("summaryYear").addEventListener("change",()=>{if(deadlineCheck()){newSelections.year=$("summaryYear").value;renderConsumerSummary("year")}});
+$("trendRange").addEventListener("change",()=>{if(deadlineCheck()){trendSelection=$("trendRange").value;renderConsumerTrends()}});
+
 async function initSecurity(){
   try{
     if(!window.isSecureContext||!window.crypto?.subtle)throw new Error("Turvallinen salaus edellyttää HTTPS-yhteyttä ja yhteensopivaa selainta.");

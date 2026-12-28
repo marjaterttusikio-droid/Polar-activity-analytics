@@ -228,6 +228,53 @@
     return v4Fields.filter(f=>!(hasClasses&&f.metZone)&&metrics.some(m=>m[f.key]?.n>0));
   }
   function change(current,previous){return current===null||previous===null?null:{absolute:current-previous,percent:previous===0?null:(current-previous)/previous*100}}
-  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,v4Fields,v4Comparable,v4CoveragePercent,classComparisonWarning,visibleV4Fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage};
+  // Consumer summaries reuse the existing report metrics. A live month is
+  // compared to the same calendar days in earlier months, never extrapolated.
+  function monthComparisons(key,daily,workouts,corrections=[],today=localToday()){
+    const current=range("month",key,today),rows=[];
+    let k=key;
+    for(let i=0;i<3;i++){
+      k=previousKey("month",k);
+      const r=range("month",k,today);
+      if(current.partial){
+        const day=Math.min(Number(current.end.slice(8)),Number(r.fullEnd.slice(8)));
+        r.end=k+"-"+String(day).padStart(2,"0");
+      }
+      rows.push({key:k,...r,data:summarize(daily,workouts,r.start,r.end,corrections)});
+    }
+    return {current,rows,matched:current.partial};
+  }
+  function comparisonValue(key,rows){
+    const ms=rows.map(r=>r.data.metrics[key]);
+    if(!ms.length)return null;
+    if(key==="steps"||key==="v4Goal"){
+      const counts=ms.map(m=>key==="steps"?m.coverageN:m.n);
+      if(ms.some((m,i)=>m.avg===null||!counts[i]))return null;
+      return ms.reduce((n,m,i)=>n+m.avg*counts[i],0)/counts.reduce((n,c)=>n+c,0);
+    }
+    if(ms.some(m=>m.total===null||(key==="durationMin"&&m.n!==m.expected)))return null;
+    return ms.reduce((n,m)=>n+m.total,0)/ms.length;
+  }
+  // Aggregate only five known zone durations, weighting by time, not by
+  // sessions or per-session percentages. Outside-zone time is separate.
+  function zoneDistribution(workouts,limits,sanitizeHistogram,sanitizeZones){
+    const seconds=[0,0,0,0,0],bounds=new Set();
+    let covered=0,manualCount=0,nativeCount=0,outside=0;
+    for(const w of workouts){
+      const hist=sanitizeHistogram(w.hrHistogram);
+      const manual=hist&&limits?heartZones(hist,limits):null;
+      const zones=manual?.zones??sanitizeZones(w.hrZones);
+      if(!zones)continue;
+      if(manual)outside+=manual.below+manual.above;
+      const total=zones.reduce((n,z)=>n+z.seconds,0);
+      if(!total)continue;
+      covered++;if(manual)manualCount++;else nativeCount++;
+      bounds.add(zones.map(z=>z.index+":"+z.low+"-"+z.high).join(","));
+      zones.forEach(z=>seconds[z.index-1]+=z.seconds);
+    }
+    const total=seconds.reduce((a,b)=>a+b,0);
+    return {seconds,total,covered,expected:workouts.length,manualCount,nativeCount,outside,mixed:bounds.size>1||manualCount>0&&nativeCount>0,percent:total?seconds.map(s=>s/total*100):null};
+  }
+  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,v4Fields,v4Comparable,v4CoveragePercent,classComparisonWarning,visibleV4Fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage,monthComparisons,comparisonValue,zoneDistribution};
   if(typeof module!=='undefined')module.exports=api;else root.PolarReports=api;
 })(typeof window!=='undefined'?window:globalThis);

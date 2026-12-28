@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.7.5 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.8.0 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -40,7 +40,8 @@
   </header>
 
   <main>
-    <nav class="tabs" aria-label="Päänavigaatio">
+    <div id="mainBackBar" class="main-backbar" hidden><button type="button" class="dashboard-link back-home" data-view="dashboard">‹ Etusivulle</button></div>
+    <nav id="technicalTabs" class="tabs" aria-label="Testi- ja kehitysympäristön navigaatio" hidden>
       <button class="tab active" data-tab="home">Yhteenveto</button>
       <button class="tab" data-tab="workouts">Harjoitukset</button>
       <button class="tab" data-tab="reports-month">Kuukausiraportti</button>
@@ -49,7 +50,36 @@
       <button class="tab" data-tab="data">Omat tiedot</button>
     </nav>
 
-    <section id="home" class="panel active">
+    <section id="dashboard" class="panel active consumer">
+      <div class="section-heading"><h2>Etusivu</h2></div>
+      <button type="button" class="dashboard-link dashboard-tile dashboard-main" data-view="summary-month">
+        <span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">▦</span><span class="dashboard-copy"><strong>Kuukausiyhteenveto</strong><small id="dashMonthLabel"></small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span>
+        <span class="dashboard-metrics"><span><strong id="dashGoal">—</strong><small>Aktiivisuustavoite (arvio)</small></span><span><strong id="dashSteps">—</strong><small>Askelta / päivä</small></span></span>
+      </button>
+      <button type="button" class="dashboard-link dashboard-tile" data-view="summary-year"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">▥</span><span class="dashboard-copy"><strong>Vuosiyhteenveto</strong><small>Koko vuoden aktiivisuus ja harjoittelu</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
+      <button type="button" class="dashboard-link dashboard-tile" data-view="trends"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">↗</span><span class="dashboard-copy"><strong>Kehityskuvaajat</strong><small>Kuukaudet ja vuodet rinnakkain</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
+      <h3 class="dashboard-subhead">Tietojen hallinta ja kehitys</h3>
+      <button type="button" class="dashboard-link dashboard-tile dashboard-small" data-view="data"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">▣</span><span class="dashboard-copy"><strong>Omat tiedot</strong><small>Tuo Polar-tietoja · varmuuskopiot</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
+      <button type="button" class="dashboard-link dashboard-tile dashboard-small" data-view="dev"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">⚙</span><span class="dashboard-copy"><strong>Testi- ja kehitysympäristö</strong><small>Nykyinen yksityiskohtainen käyttöliittymä</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
+      <p class="fineprint dashboard-foot">Paikalliset, salatut tiedot</p>
+    </section>
+    <section id="summary-month" class="panel consumer">
+      <div class="section-heading"><h2>Kuukausiyhteenveto</h2></div>
+      <div class="consumer-picker"><label for="summaryMonth">Kuukausi</label><select id="summaryMonth"></select></div>
+      <div id="summaryMonthContent" aria-live="polite"></div>
+    </section>
+    <section id="summary-year" class="panel consumer">
+      <div class="section-heading"><h2>Vuosiyhteenveto</h2></div>
+      <div class="consumer-picker"><label for="summaryYear">Vuosi</label><select id="summaryYear"></select></div>
+      <div id="summaryYearContent" aria-live="polite"></div>
+    </section>
+    <section id="trends" class="panel consumer">
+      <div class="section-heading"><h2>Kehityskuvaajat</h2></div>
+      <div class="consumer-picker"><label for="trendRange">Aikaväli</label><select id="trendRange"><option value="6">6 kuukautta</option><option value="12" selected>12 kuukautta</option><option value="24">24 kuukautta</option><option value="month">Kaikki kuukaudet</option><option value="year">Kaikki vuodet</option></select></div>
+      <div id="trendContent" aria-live="polite"></div>
+    </section>
+
+    <section id="home" class="panel">
       <div class="section-heading"><h2 id="homeDate">Tänään</h2></div>
       <div class="day-navigation">
         <div class="day-nav-row" role="group" aria-label="Valitse yhteenvedon päivä">
@@ -237,7 +267,7 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.7.5 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.8.0 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="reports.js"></script>

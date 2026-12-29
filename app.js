@@ -681,7 +681,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.1: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.2: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -691,7 +691,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.1: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.2: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 async function saveV4Weight(clear=false){
@@ -1203,11 +1203,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.12.1).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.12.2).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.12.1 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.12.2 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;

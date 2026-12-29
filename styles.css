@@ -291,3 +291,26 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 #nutritionCoverage{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:.6rem 0}
 #nutritionPassword,#v4TransferPassword{width:100%;margin:.35rem 0 .9rem}
+
+/* 2.14.0 – daily nutrition, following the workout browser's swipe/navigation. */
+#nutritionSwipeArea{touch-action:pan-y pinch-zoom;overflow-wrap:anywhere;min-height:120px}
+#nutritionSwipeArea:focus-visible{outline:2px solid #4779b8;outline-offset:3px}
+.nutrition-ref-toggle{margin-top:12px}
+.nutrition-energy{background:#e8f3f0;padding:16px;border-radius:12px;margin:12px 0 20px}
+.nutrition-energy small,.nutrition-energy strong{display:block}
+.nutrition-energy strong{font-size:clamp(24px,7vw,34px);line-height:1.3;font-variant-numeric:tabular-nums}
+.nutrition-energy small,.nutrition-metric small{color:#536578;font-size:13px;line-height:1.45}
+.nutrition-macro{padding:10px 0;border-bottom:1px solid var(--line)}
+.nutrition-macro-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 10px}
+.nutrition-macro-head span{font-variant-numeric:tabular-nums;font-weight:650}
+.nutrition-track{height:9px;border-radius:6px;overflow:hidden;background:#e6edf1;margin:7px 0 4px}
+.nutrition-track span{display:block;height:100%;border-radius:6px}
+.nutrition-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.nutrition-metric{background:#eff4f7;border-radius:12px;padding:12px;min-width:0;display:grid;align-content:start;gap:4px}
+.nutrition-metric strong{font-size:clamp(17px,4.7vw,23px);line-height:1.25;font-variant-numeric:tabular-nums}
+.nutrition-reference{display:block;color:#546777;font-size:12px;line-height:1.45;margin-top:3px}
+.nutrition-notice{background:#f7f1df;border-radius:10px;padding:10px;color:#685323;font-size:13px;line-height:1.5}
+.nutrition-guidance{border-top:1px solid var(--line);margin-top:15px;padding-top:12px}
+.nutrition-guidance p{margin-bottom:0}
+#nutrition>.secondary-btn{width:100%;margin-bottom:12px}
+@media(max-width:350px){.nutrition-grid{grid-template-columns:1fr}}

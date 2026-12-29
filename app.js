@@ -29,6 +29,7 @@ let localDaily=[],localWorkouts=[],localCorrections=[],localHrLimits=null,localV
 let historyPeriod="year";
 let consumerView="dashboard",technicalMode=false,newSelections={month:null,year:null},trendSelection="12";
 let homeDay=null,dayGesture=null;
+let nutritionSelected=null,nutritionGesture=null,nutritionRefs=true;
 let workoutSport="",workoutYear="",workoutMonth="",workoutSelected=null,workoutGesture=null,workoutEditId=null;
 const $=id=>document.getElementById(id);
 const valid=R.number;
@@ -241,9 +242,10 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 function switchTab(name){
   const enteringBody=name==="body"&&consumerView!=="body";
   if(name==="workout-browser"&&consumerView!=="workout-browser")resetWorkoutBrowser();
-  workoutGesture=null;
+  workoutGesture=null;nutritionGesture=null;
+  if(name==="nutrition"&&consumerView!=="nutrition")nutritionSelected=null;
   if(name==="dev"){technicalMode=true;name="home"}
-  else if(["dashboard","summary-month","summary-year","trends","body","workout-browser"].includes(name))technicalMode=false;
+  else if(["dashboard","summary-month","summary-year","trends","body","workout-browser","nutrition"].includes(name))technicalMode=false;
   else if(name!=="data")technicalMode=true;
   consumerView=name;
   $("mainBackBar").hidden=name==="dashboard";
@@ -545,6 +547,9 @@ function clearRenderedData(){
   for(const id of ["homeDate","dayStatus","dayWorkoutNote","weekRange","weekStepsValue","weekStepsNote","weekWorkoutValue","weekWorkoutNote","weekSummaryRange","weekSummaryHeading","hrLimitsStatus","stepsValue","stepsNote","workoutValue","dbStatus","insightText","reportNotice","toast"])$(id).textContent="";
   $("toast").classList.remove("show");
   for(let i=0;i<6;i++)$("hrLimit"+i).value="";$("hrSave").disabled=true;$("hrReset").hidden=true;
+  nutritionSelected=null;nutritionGesture=null;nutritionRefs=true;$("nutritionRefs").checked=true;
+  for(const id of ["nutritionJump","nutritionBrowseContent"])$(id).innerHTML="";
+  for(const id of ["nutritionBrowseDate","nutritionBrowseCount"])$(id).textContent="";
   clearNutritionImport();$("nutritionResult").textContent="";$("nutritionResult").hidden=true;$("nutritionCoverage").textContent="";
   clearImport();clearPolarImport();clearV4Import();$("v4ImportResult").textContent="";$("v4ImportResult").hidden=true;$("v4Weight").value="";$("v4Factor").value="";$("v4WeightClear").hidden=true;$("v4Day").hidden=true;$("v4Week").hidden=true;$("flowMonth").value="";$("flowSteps").value="";$("flowMonthInfo").textContent="";$("flowSave").disabled=true;$("flowRemove").hidden=true;
 }
@@ -687,7 +692,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.13.1: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.14.0: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -697,7 +702,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.13.1: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.14.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 function clearNutritionImport(){
@@ -1257,11 +1262,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.13.1).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.14.0).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.13.1 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.14.0 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1419,12 +1424,88 @@ $("workoutSwipeArea").addEventListener("touchend",e=>{
   if(Math.abs(dx)>=65&&Math.abs(dx)>Math.abs(dy)*1.5)moveWorkoutBrowse(dx<0?1:-1);
 },{passive:true});
 
+// Day-only, read-only view over the existing authenticated nutrition records.
+function nutritionRows(){return N.records(session?.data?.settings||[]).filter(r=>r.date<=R.localToday()).reverse()}
+function nutritionValue(row,key){const v=row.nutrients[key];return v&&Number.isFinite(v.sum)&&v.sum>=0?v.sum:null}
+function nutritionEPercent(row,key,factor){
+  const energy=nutritionValue(row,"energyKcal"),v=nutritionValue(row,key);
+  // Do not divide different subsets of a legacy multi-record day.
+  if(!(energy>0)||v===null||row.nutrients[key].count!==row.records||row.nutrients.energyKcal.count!==row.records)return null;
+  const pct=v*factor/energy*100;
+  return Number.isFinite(pct)&&pct<=100?pct:null;
+}
+function nutritionMetric(row,key,reference="",extra=""){
+  const v=nutritionValue(row,key);
+  return '<div class="nutrition-metric"><small>'+escapeHtml(N.LABELS[key])+'</small><strong>'+escapeHtml(display(v,N.FIELDS[key]))+'</strong>'+
+    (extra?'<small>'+escapeHtml(extra)+'</small>':'')+
+    (nutritionRefs&&reference?'<small class="nutrition-reference">'+escapeHtml(reference)+'</small>':'')+'</div>';
+}
+function renderNutritionBrowser(){
+  const rows=nutritionRows();let i=rows.findIndex(r=>r.date===nutritionSelected);if(i<0)i=0;
+  const r=rows[i];nutritionSelected=r?.date??null;
+  $("nutritionNewer").disabled=!r||i===0;$("nutritionOlder").disabled=!r||i===rows.length-1;
+  $("nutritionBrowseDate").textContent=r?niceDate(r.date):"Ei ravitsemustietoja";
+  $("nutritionBrowseCount").textContent=r?(i+1)+" / "+rows.length+" tallennettua päivää":"0 päivää";
+  $("nutritionJump").disabled=!r;
+  workoutSelectOptions("nutritionJump",r?rows.map(x=>[x.date,niceDate(x.date)]):[["","Ei tallennettuja päiviä"]],r?.date??"");
+  $("nutritionRefs").checked=nutritionRefs;
+  const target=$("nutritionBrowseContent");
+  if(!r){target.innerHTML='<p class="muted">Ei tallennettuja ravitsemustietoja. Tuo FatSecretin päiväkohtainen CSV-raportti.</p>';return;}
+  const current=r.date===R.localToday(),partial=current||r.partial===true;
+  const salt=nutritionValue(r,"sodiumMg"),saltLabel=salt===null?"": "Suolaa laskennallisesti "+display(salt*2.5/1000,"g");
+  const macros=[["proteinG",4,"10–20 E%","#597fb1"],["carbohydrateG",4,"45–60 E%","#17a58e"],["fatG",9,"25–40 E%","#b78c48"]];
+  const macroHtml=macros.map(([k,f,ref,color])=>{
+    const e=nutritionEPercent(r,k,f);
+    return '<div class="nutrition-macro"><div class="nutrition-macro-head"><strong>'+escapeHtml(N.LABELS[k])+'</strong><span>'+escapeHtml(display(nutritionValue(r,k),"g"))+' · '+escapeHtml(display(e,"E%"))+'</span></div>'+
+      (e!==null?'<div class="nutrition-track" aria-hidden="true"><span style="width:'+e+'%;background:'+color+'"></span></div>':'')+
+      (nutritionRefs?'<small class="nutrition-reference">Yleinen viite: '+ref+(k==="proteinG"?" (70 vuotta täyttäneillä 15–20 E%)":"")+'</small>':'')+'</div>';
+  }).join("");
+  const sat=nutritionEPercent(r,"saturatedFatG",9);
+  target.innerHTML='<div class="workout-browse-title"><h3>'+escapeHtml(new Date(r.date+"T12:00:00").toLocaleDateString("fi-FI",{weekday:"long",day:"numeric",month:"long",year:"numeric"}))+'</h3><p class="muted">FatSecret · '+(current?"Kuluva päivä, kesken":partial?"Tuotu kesken päivän":"Kirjatut päiväsummat")+'</p></div>'+
+    (partial?'<p class="nutrition-notice">Päivän kirjaukset voivat täydentyä. Ei arviota suositusten toteutumisesta.</p>':'')+
+    '<div class="nutrition-energy"><small>Kirjattu energia</small><strong>'+escapeHtml(display(nutritionValue(r,"energyKcal"),"kcal"))+'</strong></div>'+
+    '<h3>Energiaravintoaineet</h3>'+macroHtml+
+    '<p class="fineprint">E% = laskennallinen osuus kirjatusta kokonaisenergiasta. Proteiini ja hiilihydraatit 4 kcal/g, rasva 9 kcal/g. Osuuksia ei pakoteta summautumaan 100 prosenttiin. Puuttuva tai ristiriitainen osuus: —.</p>'+
+    '<h3>Muut ravintoaineet</h3><div class="nutrition-grid">'+
+    nutritionMetric(r,"saturatedFatG","Yleinen viite: alle 10 E%",sat===null?"E%: —":display(sat,"E%"))+
+    nutritionMetric(r,"fiberG","Yleinen viite: naiset vähintään 25 g, miehet 35 g / vrk")+
+    nutritionMetric(r,"sugarG","Kokonaissokerit: vapaan sokerin suositus ei ole vertailukelpoinen.")+
+    nutritionMetric(r,"sodiumMg","Yleinen viite: alle 2 000 mg natriumia (5 g suolaa) / vrk",saltLabel)+
+    nutritionMetric(r,"potassiumMg","Riittävän saannin viite: 3 500 mg / vrk")+
+    nutritionMetric(r,"cholesterolMg","Ei yleistä numeerista päivittäistä viitettä.")+'</div>'+
+    '<p class="fineprint">— = ei tietoa. Kirjattu nolla voi myös johtua puutteellisista elintarviketiedoista.</p>'+
+    (nutritionRefs?'<aside class="nutrition-guidance"><strong>Kansalliset ravitsemussuositukset 2024</strong><p class="fineprint">Yleisiä aikuisten väestötason viitteitä, eivät henkilökohtaisia tavoitteita. Yksittäistä päivää ei luokitella hyväksi tai huonoksi eikä arvioida riittäväksi. Tarve vaihtelee yksilöllisesti; esimerkiksi munuaissairaus voi muuttaa kaliumsuositusta. Lähde: Valtion ravitsemusneuvottelukunta ja THL, Kestävää terveyttä ruoasta (2024).</p></aside>':'');
+}
+function moveNutritionBrowse(delta){
+  if(!deadlineCheck()||consumerView!=="nutrition")return;
+  const rows=nutritionRows(),i=rows.findIndex(r=>r.date===nutritionSelected),next=i+delta;
+  if(i>=0&&next>=0&&next<rows.length){nutritionSelected=rows[next].date;renderNutritionBrowser();}
+}
+$("nutritionNewer").addEventListener("click",()=>moveNutritionBrowse(-1));
+$("nutritionOlder").addEventListener("click",()=>moveNutritionBrowse(1));
+$("nutritionJump").addEventListener("change",()=>{if(deadlineCheck()&&consumerView==="nutrition"&&nutritionRows().some(r=>r.date===$("nutritionJump").value)){nutritionSelected=$("nutritionJump").value;renderNutritionBrowser();}});
+$("nutritionRefs").addEventListener("change",()=>{if(deadlineCheck()&&consumerView==="nutrition"){nutritionRefs=$("nutritionRefs").checked;renderNutritionBrowser();}});
+$("nutritionSwipeArea").addEventListener("keydown",e=>{if(e.target!==$("nutritionSwipeArea"))return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();moveNutritionBrowse(e.key==="ArrowLeft"?-1:1);}});
+$("nutritionSwipeArea").addEventListener("touchstart",e=>{
+  nutritionGesture=null;if(!deadlineCheck()||consumerView!=="nutrition"||e.touches.length!==1)return;
+  const t=e.touches[0];nutritionGesture={id:t.identifier,x:t.clientX,y:t.clientY};
+},{passive:true});
+$("nutritionSwipeArea").addEventListener("touchmove",e=>{if(e.touches.length!==1)nutritionGesture=null},{passive:true});
+$("nutritionSwipeArea").addEventListener("touchcancel",()=>{nutritionGesture=null},{passive:true});
+$("nutritionSwipeArea").addEventListener("touchend",e=>{
+  const g=nutritionGesture;nutritionGesture=null;if(!g||e.touches.length)return;
+  const t=Array.from(e.changedTouches).find(t=>t.identifier===g.id);if(!t)return;
+  const dx=t.clientX-g.x,dy=t.clientY-g.y;
+  if(Math.abs(dx)>=65&&Math.abs(dx)>Math.abs(dy)*1.5)moveNutritionBrowse(dx<0?1:-1);
+},{passive:true});
+
 function refreshConsumer(){
   if(consumerView==="summary-month")renderConsumerSummary("month");
   if(consumerView==="summary-year")renderConsumerSummary("year");
   if(consumerView==="trends"){renderConsumerTrends();renderBodyTrends()}
   if(consumerView==="body")renderBody();
   if(consumerView==="workout-browser")renderWorkoutBrowser();
+  if(consumerView==="nutrition")renderNutritionBrowser();
 }
 $("summaryMonth").addEventListener("change",()=>{if(deadlineCheck()){newSelections.month=$("summaryMonth").value;renderConsumerSummary("month")}});
 $("summaryYear").addEventListener("change",()=>{if(deadlineCheck()){newSelections.year=$("summaryYear").value;renderConsumerSummary("year")}});

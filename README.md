@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.13.1
+# Polar Activity Analytics 2.14.0
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.13.1. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.14.0. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,24 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.13.1.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.14.0.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.14.0 – päiväkohtainen ravitsemusnäkymä
+
+- Etusivun Ravitsemus avaa viimeisimmän tallennetun päivän.
+- Selaa pyyhkäisemällä kuten harjoituksia, nuolilla tai päivämäärävalikosta.
+- Näytetään kaikki 10 FatSecretin CSV-arvoa, laskennalliset E%-osuudet ja
+  natriumista johdettu suola. Puuttuva arvo ei tarkoita nollaa.
+- Yleiset aikuisten ravitsemusviitteet voi piilottaa valintaruudusta.
+  Ei energiatavoitetta, ravitsemuksen pisteytystä eikä kuukausi- tai vuosiraportteja.
+- Kuluvan tai kesken tuodun päivän merkintä näkyy, eikä yhdestä päivästä
+  päätellä ravitsemuksen riittävyyttä. Ei uusia tietokantakenttiä tai verkkohakuja.
+- Aiemmin tuodut tiedot näkyvät ilman uutta tuontia. Polar V4 1.3.3 säilyy.
+
+Viitelähde: Valtion ravitsemusneuvottelukunta ja THL, Kestävää terveyttä ruoasta –
+kansalliset ravitsemussuositukset 2024:
+https://www.ruokavirasto.fi/globalassets/teemat/terveytta-edistava-ruokavalio/ravitsemus--ja-ruokasuositukset/kestavaa-terveytta-ruoasta---kansalliset-ravitsemussuositukset-2024-.pdf
 
 ## Uutta 2.13.1 – FatSecretin CSV-tuonti
 

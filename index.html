@@ -9,7 +9,7 @@
   <meta name="description" content="Henkilökohtainen Polar-aktiivisuuden analyysisovellus.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=2.13.1">
+  <link rel="stylesheet" href="styles.css?v=2.14.0">
   <title>Polar Activity Analytics</title>
 </head>
 <body>
@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.13.1 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.14.0 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -60,6 +60,7 @@
       <button type="button" class="dashboard-link dashboard-tile" data-view="trends"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">↗</span><span class="dashboard-copy"><strong>Kehityskuvaajat</strong><small>Kuukaudet ja vuodet rinnakkain</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
       <button type="button" class="dashboard-link dashboard-tile" data-view="workout-browser"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">⇄</span><span class="dashboard-copy"><strong>Harjoitteluanalytiikka</strong><small>Harjoitusten selaus ja yksittäiset tiedot</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
       <button type="button" class="dashboard-link dashboard-tile" data-view="body"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">▤</span><span class="dashboard-copy"><strong>Kehon mittaukset</strong><small id="dashBodyNote">Paino, pituus, vyötärö, BMI ja vyötärö-pituussuhde</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
+      <button type="button" class="dashboard-link dashboard-tile" data-view="nutrition"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">◉</span><span class="dashboard-copy"><strong>Ravitsemus</strong><small>Päiväkohtaiset ravitsemustiedot</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
       <h3 class="dashboard-subhead">Tietojen hallinta ja kehitys</h3>
       <button type="button" class="dashboard-link dashboard-tile dashboard-small" data-view="data"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">▣</span><span class="dashboard-copy"><strong>Omat tiedot</strong><small>Tuo Polar-tietoja · varmuuskopiot</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
       <button type="button" class="dashboard-link dashboard-tile dashboard-small" data-view="dev"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">⚙</span><span class="dashboard-copy"><strong>Testi- ja kehitysympäristö</strong><small>Nykyinen yksityiskohtainen käyttöliittymä</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
@@ -129,6 +130,25 @@
         <select id="workoutJump"></select>
       </article>
       <p class="fineprint">Näytetään tallennetut harjoitustiedot. Puuttuvia mittauksia ei arvioida.</p>
+    </section>
+
+    <section id="nutrition" class="panel consumer">
+      <div class="section-heading"><h2>Ravitsemus</h2></div>
+      <div class="workout-browser-nav" role="group" aria-label="Selaa ravitsemuspäiviä">
+        <button type="button" id="nutritionNewer" class="workout-arrow" aria-label="Uudempi päivä">‹</button>
+        <div class="workout-nav-center" aria-live="polite"><strong id="nutritionBrowseDate"></strong><small id="nutritionBrowseCount"></small></div>
+        <button type="button" id="nutritionOlder" class="workout-arrow" aria-label="Vanhempi päivä">›</button>
+      </div>
+      <p class="fineprint workout-swipe-note">Pyyhkäise vasemmalle: vanhempi · oikealle: uudempi</p>
+      <article class="card consumer-picker workout-jump">
+        <label for="nutritionJump">Siirry tallennettuun päivään</label>
+        <select id="nutritionJump"></select>
+        <label class="compare-auto nutrition-ref-toggle"><input type="checkbox" id="nutritionRefs" checked> Näytä yleiset ravitsemussuositukset</label>
+      </article>
+      <article id="nutritionSwipeArea" class="card workout-swipe-card" tabindex="0" aria-label="Päivän ravitsemustiedot. Selaa pyyhkäisemällä tai nuolinäppäimillä.">
+        <div id="nutritionBrowseContent" aria-live="polite"></div>
+      </article>
+      <button type="button" class="dashboard-link secondary-btn" data-view="data">Tuo FatSecretin CSV-tiedosto</button>
     </section>
 
     <section id="body" class="panel consumer">
@@ -366,14 +386,14 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.13.1 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.14.0 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="reports.js?v=2.13.1"></script>
-  <script src="vault.js?v=2.13.1"></script>
-  <script src="polar-import.js?v=2.13.1"></script>
-  <script src="v4.js?v=2.13.1"></script>
-  <script src="nutrition.js?v=2.13.1"></script>
-  <script src="app.js?v=2.13.1"></script>
+  <script src="reports.js?v=2.14.0"></script>
+  <script src="vault.js?v=2.14.0"></script>
+  <script src="polar-import.js?v=2.14.0"></script>
+  <script src="v4.js?v=2.14.0"></script>
+  <script src="nutrition.js?v=2.14.0"></script>
+  <script src="app.js?v=2.14.0"></script>
 </body>
 </html>

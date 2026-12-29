@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.11.0
+# Polar Activity Analytics 2.12.0
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.11.0. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.12.0. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,37 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 11 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.11.0.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.12.0.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.12.0 – harjoitusten manuaalinen V4-haku
+
+Päivitä pääsovelluksen jälkeen erillisen polar-v4-test-repon worker.mjs
+versioon 1.3.0. Käytä samaa yhteystyökalua ja 7/14/30 päivän valintaa.
+Polarin OAuth-kirjautuminen pyytää nyt myös training_sessions:read-oikeuden.
+Jos Polar ei myönnä oikeutta tai harjoitushaku antaa HTTP 403, tarkista
+AccessLink-sovelluksen V4-lukuoikeudet ja anna suostumus uudelleen.
+
+- Yksi manuaalinen haku ja JSON-tiedosto sisältää aktiivisuustiedot sekä
+  harjoitusten perustiedot: päivämäärä, laji, kesto, matka ja sykkeet,
+  jos saatavilla, ja Polarin alkuperäisten sykealueiden kestot.
+- Sama SHA-256-harjoitustunniste kuin aiemmassa Flow-arkistotuonnissa.
+  Sama Polar-tunniste päivitetään, ei lisätä toista kertaa. Eri tunnisteita
+  ei yhdistetä arvaamalla. Ei poisteta harjoituksia, joita ei saatu haussa.
+- Uudempi haku päivittää saatavilla olevat tiedot, vanha dump ei korvaa
+  uudemman haun arvoja. Puuttuvat sykealueajat eivät poista aiempia.
+- Aktiivisuus- ja harjoitushakujen tulokset ilmoitetaan erikseen.
+  Onnistuneet tiedot voi tuoda vaikka toinen haku epäonnistuu.
+- Cloudflare Free -pyyntörajan vuoksi 30 päivän haku hakee kaikki
+  harjoitusten perustiedot yhdellä pyynnöllä ja tarkentaa sykealueita
+  enintään 17 uusimmalta harjoituspäivältä tarvittaessa. 7/14 päivän
+  haussa kaikkien harjoituspäivien tarkennus mahtuu pyyntöbudjettiin.
+  Hakematta jääneet päivät ilmoitetaan. Ei tallenneta ajallisia sykesarjoja,
+  GPS-reittejä, henkilöprofiileja tai harjoitusmuistiinpanoja. Uudelle
+  harjoitukselle oma sykerajalaskenta ei ole mahdollinen ilman aiemmin
+  tallennettua sykehistogrammia; näytetään Polarin alkuperäiset alueet.
+- Vanha V4-tiedosto, salattu varmuuskopio ja kehon mittaukset säilyvät
+  yhteensopivina. Uuden formaatin tuonti edellyttää versiota 2.12.0.
 
 ## Uutta 2.11.0 – yksittäisten harjoitusten selaus
 

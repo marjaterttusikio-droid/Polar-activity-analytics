@@ -485,14 +485,15 @@ function renderV4Coverage(){
 function showV4ImportResult(parsedFiles,status){
   const el=$("v4ImportResult");
   const lines=parsedFiles.map(p=>{
-    const s=p.stats;
+    const s=p.stats,t=p.training;
+    const training=t?"\nHarjoitushaku: "+(t.status==="ok"?"valmis":t.status==="partial"?"osittainen":"epäonnistui")+" · "+t.rows.length+" harjoitusta · sykealueajat "+t.rows.filter(w=>w.hrZones).length+" harjoituksessa"+(t.error?"\n"+t.error:"")+(t.invalid?"\nVirheelliset tai ristiriitaiset harjoitukset: "+t.invalid:"")+(t.failedDays.length?"\nSykealueiden tarkennusvirheet: "+t.failedDays.map(d=>d.date+": "+d.error).join("; "):"")+(t.skippedDays.length?"\nSykealueiden tarkennus jäi hakematta "+t.skippedDays.length+" päivältä: "+t.skippedDays.join(", "):""):"";
     return p.month+" · tiedostopäivät "+s.days+(p.requested?"/"+p.requested:"")+
       "\nAskelpäivät: tiedostossa "+s.rawSteps+", laskettavissa "+s.steps+
       "\nMET-päivät: tiedostossa "+s.rawMet+", laskettavissa "+s.met+
       "\nMET-mittausväli (ms): "+(s.intervals.join(", ")||"ei tietoa")+
       "\nMET-mittausaika: "+duration(s.metMinutes)+
       "\nMET-sarjaa ilman käyttökelpoisia mittauksia: "+s.metUnusableDays+" pv (vain nollia tai puuttuvia "+s.metNonpositiveDays+" pv)"+
-      "\nAktiivisuusluokat: "+s.rawClasses+" pv tiedostossa, laskettavissa "+s.classes+" pv · "+duration(s.classMinutes)+"\nPäivätavoitteita "+s.goalTargets+" pv · tavoiteprosentti "+s.goal+" pv"+ "\nIlman mittauksia: "+p.empty+" pv · hakuvirheitä: "+p.errors.length+" pv"+(p.errors.length?"\n"+p.errors.map(e=>e.date+": "+e.error).join("\n"):"");
+      "\nAktiivisuusluokat: "+s.rawClasses+" pv tiedostossa, laskettavissa "+s.classes+" pv · "+duration(s.classMinutes)+"\nPäivätavoitteita "+s.goalTargets+" pv · tavoiteprosentti "+s.goal+" pv"+ "\nIlman mittauksia: "+p.empty+" pv · hakuvirheitä: "+p.errors.length+" pv"+(p.errors.length?"\n"+p.errors.map(e=>e.date+": "+e.error).join("\n"):"")+training;
   });
   el.textContent=status+(lines.length?"\n\n"+lines.join("\n\n"):"");
   el.hidden=false;
@@ -668,27 +669,28 @@ $("v4Import").addEventListener("click",async()=>{
   const parsedFiles=[];
   try{
     if(files.length>120)throw Error("Valitse enintään 120 V4-tiedostoa kerralla.");
-    const rows=[];
+    const rows=[],workoutRows=[];
     for(let i=0;i<files.length;i++){
       if(session!==current||!deadlineCheck())return;
       if(files[i].size>20*1024*1024)throw Error("V4-tiedoston koko ylittää 20 MiB.");
       $("v4FileInfo").textContent="Luetaan "+(i+1)+"/"+files.length;
-      const parsed=V4.parse(JSON.parse(await files[i].text()),R.localToday());
-      parsedFiles.push(parsed);rows.push(...parsed.rows);
+      const raw=JSON.parse(await files[i].text()),parsed=V4.parse(raw,R.localToday());
+      parsed.training=P.parseV4Training(raw,parsed.requestedDates);
+      parsedFiles.push(parsed);rows.push(...parsed.rows);if(parsed.training)workoutRows.push(...parsed.training.rows);
       await new Promise(resolve=>setTimeout(resolve,0));
     }
     if(session!==current||!deadlineCheck())return;
-    if(!rows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.11.0: ei tallennettavia mittauksia.");return}
-    const base=polarMergeBase(current.data),merged=V4.merge(base,rows);
-    const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"");
-    if(!merged.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
+    if(!rows.length&&!workoutRows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.0: ei tallennettavia mittauksia.");return}
+    const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows);
+    const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"");
+    if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
     const days=new Set(rows.map(r=>r.date)).size,met=new Set(rows.filter(r=>r.v4.metMinutes!==undefined).map(r=>r.date)).size;
     showV4ImportResult(parsedFiles,counts+"\nOdottaa tallennuksen vahvistusta.");
     if(!confirm("V4: "+days+" tunnistettua päivää, MET-dataa "+met+" päivältä. "+counts+". Puuttuvia tai kattavampia vanhoja mittauksia ei poisteta. Tallennetaanko salattuna?")){showV4ImportResult(parsedFiles,"Tallennus peruttu. "+counts);return}
     if(session!==current||!deadlineCheck())return;
-    if(await saveData(merged.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-aktiivisuustiedot tallennettu salattuna.")}
+    if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.11.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 async function saveV4Weight(clear=false){
@@ -748,6 +750,7 @@ function safeImported(data){
     for(const k of ["durationMin","distanceKm","avgHr","maxHr"])if(valid(w[k])!==null)out[k]=w[k];
     const histogram=P.sanitizeHistogram(w.hrHistogram),zones=P.sanitizeZones(w.hrZones);
     if(histogram)out.hrHistogram=histogram;if(zones)out.hrZones=zones;
+    if(P.workoutStamp(w.v4WorkoutFetchedAt))out.v4WorkoutFetchedAt=w.v4WorkoutFetchedAt;
     workouts.push(out);
   }
   const settings=R.monthlyCorrections(data.settings).map(c=>({key:"flow-month-"+c.month,steps:c.steps}));
@@ -760,7 +763,13 @@ function safeImported(data){
 function mergeImported(current,incoming){
   const daily=new Map(current.daily.map(d=>[d.date,d])),workouts=new Map(current.workouts.map(w=>[w.id,w]));
   for(const d of incoming.daily){const old=daily.get(d.date);const v4=V4.mergedSummary(old?.v4,d.v4);daily.set(d.date,v4?{...d,v4}:d);}
-  for(const w of incoming.workouts)workouts.set(w.id,w);
+  for(const w of incoming.workouts){
+    const old=workouts.get(w.id),oldStamp=P.workoutStamp(old?.v4WorkoutFetchedAt),stamp=P.workoutStamp(w.v4WorkoutFetchedAt);
+    // Merging an older backup must not undo newer V4 exercise corrections.
+    if(oldStamp&&(!stamp||stamp<oldStamp))workouts.set(w.id,{...w,...old});
+    else if(stamp)workouts.set(w.id,{...old,...w});
+    else workouts.set(w.id,w);
+  }
   const currentBody=new Map(B.records(current.settings).map(r=>[r.key,r]));
   const importedSettings=(incoming.settings||[]).map(r=>r.key.startsWith("body-")?{...currentBody.get(r.key),...r}:r),keys=new Set(importedSettings.map(s=>s.key));
   const settings=current.settings.filter(s=>s.key!=="app"&&!keys.has(s.key)).concat(importedSettings);
@@ -1188,11 +1197,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.11.0).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.12.0).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.11.0 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.12.0 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;

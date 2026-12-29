@@ -154,7 +154,7 @@
   }
   function parse(data,today=new Date().toISOString().slice(0,10)){
     if(!Array.isArray(data?.days)||data.days.length>31)throw Error("Valitse V4-yhteystyökalun lataama JSON.");
-    const rolling=data.format===RANGE_FORMAT;
+    const rolling=data.format===RANGE_FORMAT||data.format==="polar-activity-v4-range-2";
     let requestedDates=[],label,errors=[],empty=0;
     if(rolling){
       const from=data.from,to=data.to;

@@ -611,6 +611,57 @@
       missingError:missing.filter(d=>errorDates.has(d)&&!readDates.has(d)).length,missingUnknown:missing.filter(d=>!readDates.has(d)&&!errorDates.has(d)).length,
       shapes:Object.fromEntries(Object.entries(shapeGroups).map(([k,v])=>[k,rank(v)])),roots:Object.fromEntries(Object.entries(rootGroups).map(([k,v])=>[k,rank(v)]))};
   }
-  const api={scan,diagnose,sanitizeHistogram,sanitizeZones,heartHistogram,polarZones,stepSeries,calibratedSamples,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
+  // V4 dumps carry a minimized session summary with the same hashed ID as
+  // historical Flow imports. Newer fetches update present fields; no deletion
+  // or heuristic matching by date/sport. Unknown fields never reach the vault.
+  const workoutStamp=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v?v:null;
+  function parseV4Training(data,requestedDates){
+    if(data.format!=="polar-activity-v4-range-2")return null;
+    const w=data.workoutData,stamp=workoutStamp(data.fetchedAt);
+    if(!w||!stamp||!["ok","partial","failed"].includes(w.summaryStatus)||!Array.isArray(w.sessions)||w.sessions.length>1000||!Array.isArray(w.failedDays)||!Array.isArray(w.skippedDays)||!Number.isSafeInteger(w.invalid)||w.invalid<0||w.invalid>10000)throw Error("V4-harjoitusaineiston rakenne ei kelpaa.");
+    const dates=new Set(requestedDates),seen=new Set(),rows=[];
+    for(const s of w.sessions){
+      if(!s||typeof s.id!=="string"||!/^polar-[a-f0-9]{64}$/.test(s.id)||!dates.has(s.date)||seen.has(s.id)||!Array.isArray(s.sportIds)||s.sportIds.length>100||s.sportIds.some(x=>x!==null&&(typeof x!=="string"||!/^\d{1,20}$/.test(x))))throw Error("V4-harjoitustunniste tai päivämäärä on virheellinen tai toistuva.");
+      seen.add(s.id);
+      const sports=[...new Set(s.sportIds.map(x=>sportName(x)||UNKNOWN_SPORT))];
+      const out={id:s.id,date:s.date,source:"import",sport:sports.length>1?"Monilaji ("+sports.join(" / ").slice(0,180)+")":sports[0]||UNKNOWN_SPORT,v4WorkoutFetchedAt:stamp};
+      for(const [k,max] of [["durationMin",5940],["distanceKm",10000],["avgHr",250],["maxHr",250]])if(num(s[k],max)!==null&&(!k.endsWith("Hr")||s[k]>=20))out[k]=s[k];
+      const zones=sanitizeZones(s.hrZones);
+      if(zones&&(out.durationMin===undefined||zones.reduce((n,z)=>n+z.seconds,0)<=out.durationMin*60+5))out.hrZones=zones;
+      rows.push(out);
+    }
+    if(w.failedDays.length>31||w.skippedDays.length>31||w.failedDays.some(x=>!dates.has(x?.date))||w.skippedDays.some(x=>!dates.has(x)))throw Error("V4-harjoitusten hakujakso ei täsmää.");
+    return {rows,status:w.summaryStatus,error:typeof w.summaryError==="string"?w.summaryError.slice(0,160):"",failedDays:w.failedDays.map(x=>({date:x.date,error:typeof x.error==="string"?x.error.slice(0,160):"Tuntematon virhe"})),skippedDays:w.skippedDays,invalid:w.invalid};
+  }
+  function mergeV4Training(current,rows){
+    const original=new Map(current.workouts.map(w=>[w.id,w])),workouts=new Map(original),seen=new Set();
+    for(const row of rows){
+      const old=workouts.get(row.id),stamp=workoutStamp(row.v4WorkoutFetchedAt);
+      if(!stamp)continue;
+      if(!old){workouts.set(row.id,row);seen.add(row.id);continue;}
+      const oldStamp=workoutStamp(old.v4WorkoutFetchedAt),newer=!oldStamp||stamp>oldStamp;
+      if(oldStamp&&stamp<=oldStamp&&old.date!==row.date){seen.add(row.id);continue;}
+      const next={...old};
+      if(newer)next.date=row.date;
+      if(!unknownSport(row.sport)&&(newer||unknownSport(old.sport)))next.sport=row.sport;
+      for(const k of ["durationMin","distanceKm","avgHr","maxHr","hrZones"]){
+        if(row[k]!==undefined&&(newer||next[k]===undefined||next[k]===null))next[k]=row[k];
+      }
+      if(newer)next.v4WorkoutFetchedAt=stamp;
+      workouts.set(row.id,next);seen.add(row.id);
+    }
+    let added=0,changed=0,unchanged=0,refreshed=0;
+    for(const id of seen){
+      const a=original.get(id),b=workouts.get(id);
+      if(!a)added++;
+      else if(JSON.stringify(a)===JSON.stringify(b))unchanged++;
+      else{
+        const {v4WorkoutFetchedAt:x,...aa}=a,{v4WorkoutFetchedAt:y,...bb}=b;
+        if(JSON.stringify(aa)===JSON.stringify(bb)){unchanged++;refreshed++}else changed++;
+      }
+    }
+    return {data:{...current,workouts:[...workouts.values()]},added,changed,unchanged,refreshed,updated:added+changed+refreshed};
+  }
+  const api={parseV4Training,mergeV4Training,workoutStamp,scan,diagnose,sanitizeHistogram,sanitizeZones,heartHistogram,polarZones,stepSeries,calibratedSamples,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
   if(typeof module!=="undefined")module.exports=api;else root.PolarHistoryImport=api;
 })(typeof window!=="undefined"?window:globalThis);

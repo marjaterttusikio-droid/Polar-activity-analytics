@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.12.3
+# Polar Activity Analytics 2.13.0
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.12.3. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.13.0. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -9,9 +9,42 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 2. Pura päivityksen ZIP Androidin Omat tiedostot -sovelluksella.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
-4. Valitse puretun kansion kaikki 11 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.12.3.
+4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.13.0.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.13.0 – ravitsemustietojen suojattu testituonti
+
+- Omat tiedot → Ravitsemustiedot – Health Connect (testituonti).
+- Android-yhteyssovellus (erillinen lähdekoodipaketti) lukee vain FatSecretin
+  ravitsemustietueita Health Connectista. Android 14 tai uudempi; APK on
+  rakennettava ja puhelimella testattava erikseen.
+- Vain käyttäjän käynnistämä 7, 14 tai 30 kokonaisen päivän haku, oletus 7;
+  kuluvaa päivää ei lueta. Päivärajat Suomen aikavyöhykkeellä.
+- Päivätason summat; enintään 42 ravintoainetietoa, jos niitä on Health
+  Connectissa. Tietueiden lukumäärä ja kunkin kentän kattavuus näkyvät.
+  Puuttuva tieto ei ole nolla. Ruokalistojen nimiä tai raakatietueita ei tuoda.
+- Siirto ainoastaan salattuna .polarnutrition-tiedostona. Anna erillinen
+  20–128 ASCII-merkin salasana (suosi salasanahallinnan satunnaista salasanaa).
+  Älä käytä pääsovelluksen salasanaa. AES-256-GCM, satunnainen suola ja IV,
+  PBKDF2-SHA256 600 000 kierrosta. Siirron purku tapahtuu paikallisesti.
+- Tarkista tuonnin yhteenveto ja vahvista tallennus. Sama päivä ei monistu;
+  uudempi ei-tyhjä päivä korvaa aiemman ja vanhempi ei ylikirjoita uutta.
+  Tyhjä haku ei poista vanhoja merkintöjä. Aidosti poistettuja päiviä ei vielä
+  synkronoida; tämä on tarkoituksellinen historian säilytys.
+- Ravitsemustiedot ovat samassa salatussa paikallistietokannassa ja
+  varmuuskopiossa. Ravitsemusanalyysejä, energiataseita tai tavoitteita
+  ei vielä lisätty. Vanhat Polar- ja kehomittaustiedot säilyvät.
+- V4-tuonti hyväksyy entiset JSON-tiedostot ja uuden salatun .polarv4-muodon.
+  Worker 1.4.0 on erillinen valinnainen päivitys: salattu lataus ja
+  kirjautumisyritysten nopeusrajoitus. Worker 1.3.3 toimii edelleen.
+
+Testaa ensin pääsovelluksen päivitys, vanha historia, varmuuskopio ja V4-tuonti.
+Kun Android-APK on rakennettu, testaa oikea/väärä salasana, hakuajan 7/14/30
+päivän täsmäys, sama tiedosto uudestaan, päivitetty päivä ja tiedot lukituksen
+jälkeen. Vertaa päiväkohtaisia arvoja FatSecretiin. Älä lähetä raakadataa
+tai salasanoja GitHubiin, Cloudflareen tai keskusteluun. Raportoi vain
+tietueiden määrät ja poikkeamat, joita haluat jakaa.
 
 ## Uutta 2.12.3 – harjoituksen lajin käsinkorjaus
 

@@ -9,7 +9,7 @@
   <meta name="description" content="Henkilökohtainen Polar-aktiivisuuden analyysisovellus.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=2.12.3">
+  <link rel="stylesheet" href="styles.css?v=2.13.0">
   <title>Polar Activity Analytics</title>
 </head>
 <body>
@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.12.3 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.13.0 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -253,7 +253,9 @@
         <h3>Polar V4 – manuaalinen tiedonhaku</h3>
         <p class="muted">Avaa nykyinen V4-yhteystyökalu erikseen ja valitse viimeiset 7, 14 tai 30 päivää (oletus 7). Lataa aktiivisuus- ja harjoitusaineiston JSON ja tuo se tästä. Ei automaattista hakua.</p>
         <p class="fineprint">Myös aiemmat kuukausitiedostot kelpaavat. Tuonti päivittää päivän tietoja eikä lisää samoja päiviä uudelleen.</p>
-        <label class="file-btn">Valitse V4-tiedostot<input id="v4Files" type="file" accept=".json,application/json" multiple></label>
+        <label class="file-btn">Valitse V4-tiedostot<input id="v4Files" type="file" accept=".json,.polarv4,application/json" multiple></label>
+        <label for="v4TransferPassword">Siirtosalasana (vain salatut V4-tiedostot)</label>
+        <input id="v4TransferPassword" type="password" maxlength="128" autocomplete="off" spellcheck="false">
         <p class="muted" id="v4FileInfo" role="status">Ei valittuja tiedostoja</p>
         <button id="v4Import" class="primary-btn" disabled>Tuo V4-tiedot</button>
         <div id="v4ImportResult" class="v4-import-result" role="status" hidden></div>
@@ -277,6 +279,18 @@
             <p class="fineprint">Samaa painoa käytetään kaikkina vuosina. MET-arvoista arvioidaan energiankulutus vain mitatulta ajalta, ei puuttuvilta tunneilta. Ei Polarin oma kaloriluku.</p>
           </div>
         </details>
+      </article>
+      <article class="card">
+        <h3>Ravitsemustiedot – Health Connect (testituonti)</h3>
+        <p class="muted">Tuo Android-yhteyssovelluksen salattu FatSecret-tiedosto. Tiedot avataan ja tallennetaan vain tässä selaimessa.</p>
+        <label class="file-btn">Valitse salattu ravitsemustiedosto<input id="nutritionFile" type="file" accept=".polarnutrition,application/json"></label>
+        <p id="nutritionFileInfo" class="muted">Ei valittua tiedostoa</p>
+        <label for="nutritionPassword">Erillinen siirtosalasana</label>
+        <input id="nutritionPassword" type="password" maxlength="128" autocomplete="off" spellcheck="false">
+        <button id="nutritionImport" class="primary-btn" disabled>Tarkista ja tuo ravitsemustiedot</button>
+        <div id="nutritionResult" class="v4-import-result" role="status" hidden></div>
+        <details class="report-options"><summary>Tallennettu ravitsemusaineisto</summary><div id="nutritionCoverage"></div></details>
+        <p class="fineprint">Päiväkohtaiset summat ja aineiston kattavuus. Puuttuva tieto ei ole nolla. Tyhjä haku ei poista aiempia tietoja.</p>
       </article>
       <article class="card polar-import-card">
         <h3>Tuo Polar-historiatiedot</h3>
@@ -343,20 +357,21 @@
         <button id="exportBtn" class="secondary-btn">Lataa salattu varmuuskopio</button>
       </article>
       <details class="card danger-zone"><summary>Tyhjennä paikalliset tiedot</summary>
-        <p class="muted">Tämä poistaa tämän sovelluksen paikalliset harjoitus- ja aktiivisuustiedot tältä selaimelta.</p>
+        <p class="muted">Tämä poistaa tämän sovelluksen paikalliset harjoitus-, aktiivisuus-, ravitsemus- ja kehon mittaustiedot tältä selaimelta.</p>
         <button id="clearBtn" class="text-btn">Tyhjennä paikalliset tiedot</button>
       </details>
       <p class="fineprint">Huomio: selaimen tietojen tyhjentäminen, sovelluksen poistaminen tai laitteen vaihtaminen voi poistaa paikalliset tiedot. Tee varmuuskopio säännöllisesti.</p>
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.12.3 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.13.0 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="reports.js?v=2.12.3"></script>
-  <script src="vault.js?v=2.12.3"></script>
-  <script src="polar-import.js?v=2.12.3"></script>
-  <script src="v4.js?v=2.12.3"></script>
-  <script src="app.js?v=2.12.3"></script>
+  <script src="reports.js?v=2.13.0"></script>
+  <script src="vault.js?v=2.13.0"></script>
+  <script src="polar-import.js?v=2.13.0"></script>
+  <script src="v4.js?v=2.13.0"></script>
+  <script src="nutrition.js?v=2.13.0"></script>
+  <script src="app.js?v=2.13.0"></script>
 </body>
 </html>

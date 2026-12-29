@@ -288,3 +288,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
 #workoutSportEditor select,#workoutSportCustom{width:100%;margin-top:5px}
 #workoutSportSave,#workoutRepairSports{width:100%;margin-top:12px}
 #workoutUnknownCount{margin:0}
+
+#nutritionCoverage{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:.6rem 0}
+#nutritionPassword,#v4TransferPassword{width:100%;margin:.35rem 0 .9rem}

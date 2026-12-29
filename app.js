@@ -23,7 +23,7 @@ const sample = {
 function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
 function dateLabel(date){return new Date(date+"T12:00:00").toLocaleDateString("fi-FI",{day:"numeric",month:"numeric"})}
 
-const R=window.PolarReports,V4=window.PolarV4,B=R.Body;
+const R=window.PolarReports,V4=window.PolarV4,B=R.Body,N=window.PolarNutrition;
 let localBody=[],bodyRange="12",bodyYear=null,bodyRefs=true;
 let localDaily=[],localWorkouts=[],localCorrections=[],localHrLimits=null,localV4Weight=null,localV4Factor=V4.DEFAULT_FACTOR,reportPeriod="month",reportSelection={};
 let historyPeriod="year";
@@ -54,7 +54,7 @@ function render(){
   renderWorkouts(localWorkouts);
   setupReportDates();renderReport();
   renderHistory();
-  renderCoverage();renderV4Coverage();renderFlowMonth();renderDashboard();refreshConsumer();
+  renderCoverage();renderV4Coverage();renderNutritionCoverage();renderFlowMonth();renderDashboard();refreshConsumer();
 }
 // Calendar navigation uses civil dates; DST and month/year boundaries do not skip days.
 function shiftDay(day,offset){
@@ -545,6 +545,7 @@ function clearRenderedData(){
   for(const id of ["homeDate","dayStatus","dayWorkoutNote","weekRange","weekStepsValue","weekStepsNote","weekWorkoutValue","weekWorkoutNote","weekSummaryRange","weekSummaryHeading","hrLimitsStatus","stepsValue","stepsNote","workoutValue","dbStatus","insightText","reportNotice","toast"])$(id).textContent="";
   $("toast").classList.remove("show");
   for(let i=0;i<6;i++)$("hrLimit"+i).value="";$("hrSave").disabled=true;$("hrReset").hidden=true;
+  clearNutritionImport();$("nutritionResult").textContent="";$("nutritionResult").hidden=true;$("nutritionCoverage").textContent="";
   clearImport();clearPolarImport();clearV4Import();$("v4ImportResult").textContent="";$("v4ImportResult").hidden=true;$("v4Weight").value="";$("v4Factor").value="";$("v4WeightClear").hidden=true;$("v4Day").hidden=true;$("v4Week").hidden=true;$("flowMonth").value="";$("flowSteps").value="";$("flowMonthInfo").textContent="";$("flowSave").disabled=true;$("flowRemove").hidden=true;
 }
 function lockVault(reason=""){
@@ -653,7 +654,7 @@ async function saveData(next,current){
   return false;
 }
 function clearV4Import(){
-  $("v4Files").value="";$("v4FileInfo").textContent="Ei valittuja tiedostoja";$("v4Import").disabled=true;
+  $("v4TransferPassword").value="";$("v4Files").value="";$("v4FileInfo").textContent="Ei valittuja tiedostoja";$("v4Import").disabled=true;
 }
 $("v4Files").addEventListener("change",()=>{
   if(!deadlineCheck()){clearV4Import();return}
@@ -664,7 +665,8 @@ $("v4Files").addEventListener("change",()=>{
 });
 $("v4Import").addEventListener("click",async()=>{
   if(!deadlineCheck()||mutationBusy)return;
-  const current=session,files=Array.from($("v4Files").files||[]);
+  const current=session,files=Array.from($("v4Files").files||[]),transferPassword=$("v4TransferPassword").value;
+  $("v4TransferPassword").value="";
   if(!files.length)return;
   mutationBusy=true;$("v4Import").disabled=true;
   const parsedFiles=[];
@@ -675,14 +677,17 @@ $("v4Import").addEventListener("click",async()=>{
       if(session!==current||!deadlineCheck())return;
       if(files[i].size>20*1024*1024)throw Error("V4-tiedoston koko ylittää 20 MiB.");
       $("v4FileInfo").textContent="Luetaan "+(i+1)+"/"+files.length;
-      const raw=JSON.parse(await files[i].text()),parsed=V4.parse(raw,R.localToday());
+      let raw=JSON.parse(await files[i].text());
+      if(raw?.format===N.FORMAT)raw=await N.decrypt(raw,transferPassword,"v4");
+      if(session!==current||!deadlineCheck())return;
+      const parsed=V4.parse(raw,R.localToday());
       parsed.training=P.parseV4Training(raw,parsed.requestedDates);
       parsedFiles.push(parsed);rows.push(...parsed.rows);if(parsed.training)workoutRows.push(...parsed.training.rows);
       await new Promise(resolve=>setTimeout(resolve,0));
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.3: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.13.0: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -692,8 +697,46 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.3: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.13.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
+});
+function clearNutritionImport(){
+  $("nutritionFile").value="";$("nutritionPassword").value="";$("nutritionFileInfo").textContent="Ei valittua tiedostoa";$("nutritionImport").disabled=true;
+}
+function renderNutritionCoverage(){
+  const rows=N.records(session?.data.settings||[]),fields=Object.keys(N.FIELDS);
+  const present=fields.filter(k=>rows.some(r=>r.nutrients[k]));
+  const labels=present.map(k=>(N.LABELS[k]||k)+": "+rows.filter(r=>r.nutrients[k]).length+" pv");
+  $("nutritionCoverage").textContent=rows.length?rows.length+" tallennettua päivää · "+niceDate(rows[0].date)+" – "+niceDate(rows.at(-1).date)+"\n"+labels.join(" · "):"Ei tallennettuja ravitsemustietoja.";
+}
+function nutritionResult(message){$("nutritionResult").hidden=false;$("nutritionResult").textContent=message;}
+$("nutritionFile").addEventListener("change",()=>{
+  if(!deadlineCheck()){clearNutritionImport();return;}
+  const f=$("nutritionFile").files?.[0];$("nutritionFileInfo").textContent=f?"Salattu tiedosto valittu":"Ei valittua tiedostoa";$("nutritionImport").disabled=!f||mutationBusy;
+  $("nutritionResult").hidden=true;$("nutritionResult").textContent="";
+});
+$("nutritionImport").addEventListener("click",async()=>{
+  if(!deadlineCheck()||mutationBusy)return;
+  const current=session,f=$("nutritionFile").files?.[0],password=$("nutritionPassword").value;
+  if(!f)return;
+  $("nutritionPassword").value="";mutationBusy=true;$("nutritionImport").disabled=true;
+  try{
+    if(f.size>N.MAX_FILE)throw Error("Ravitsemustiedoston koko ylittää 1 MiB.");
+    nutritionResult("Avataan salattua tiedostoa…");
+    const envelope=JSON.parse(await f.text());
+    if(session!==current||!deadlineCheck())return;
+    const parsed=N.parse(await N.decrypt(envelope,password));
+    if(session!==current||!deadlineCheck())return;
+    const merged=N.merge(current.data,parsed.rows),s=merged.stats;
+    const summary=parsed.from+" – "+parsed.to+" · "+parsed.rows.length+" päivää\nUusia: "+s.added+" · päivitettyjä: "+s.changed+" · ennallaan: "+s.unchanged+" · tyhjiä: "+s.empty+" · vanhempia: "+s.older+" · ristiriitoja: "+s.conflicts;
+    const lines=parsed.rows.map(r=>niceDate(r.date)+" · "+r.records+" tietuetta"+(Object.entries(r.nutrients).map(([k,v])=>" · "+(N.LABELS[k]||k)+": "+display(v.sum,N.FIELDS[k])+" ("+v.count+"/"+r.records+")").join("")));
+    nutritionResult(summary+"\n"+lines.join("\n"));
+    if(!merged.updated)return;
+    if(!confirm("Tallennetaanko FatSecretin ravitsemustiedot salattuun tietokantaan? "+summary))return;
+    if(session!==current||!deadlineCheck())return;
+    if(await saveData(merged.data,current))nutritionResult("Tallennettu salattuna.\n"+summary+"\n"+lines.join("\n"));
+  }catch(err){if(session===current)nutritionResult("Ravitsemustuonti epäonnistui: "+(err?.message||"Virheellinen tiedosto."));}
+  finally{mutationBusy=false;clearNutritionImport();}
 });
 async function saveV4Weight(clear=false){
   if(!deadlineCheck()||mutationBusy)return;
@@ -761,7 +804,7 @@ function safeImported(data){
   const limits=R.hrLimits(data.settings);if(limits)settings.push({key:"hr-zones",limits});
   const kg=V4.refWeight(data.settings);if(kg!==null)settings.push({key:"v4-weight",kg});
   const k=V4.factor((Array.isArray(data.settings)?data.settings:[]).find(x=>x?.key==="v4-calorie-factor")?.factor);if(k!==null)settings.push({key:"v4-calorie-factor",factor:k});
-  settings.push(...B.records(data.settings));
+  settings.push(...B.records(data.settings),...N.records(data.settings));
   const catalog=P.catalogSetting(data.settings);if(catalog)settings.push(catalog);
   return {daily,workouts,settings};
 }
@@ -778,11 +821,11 @@ function mergeImported(current,incoming){
     workouts.set(w.id,merged);
   }
   const currentBody=new Map(B.records(current.settings).map(r=>[r.key,r]));
-  const importedSettings=(incoming.settings||[]).map(r=>r.key.startsWith("body-")?{...currentBody.get(r.key),...r}:r),keys=new Set(importedSettings.map(s=>s.key));
+  const importedSettings=(incoming.settings||[]).filter(r=>!r.key.startsWith("nutrition-")).map(r=>r.key.startsWith("body-")?{...currentBody.get(r.key),...r}:r),keys=new Set(importedSettings.map(s=>s.key));
   const settings=current.settings.filter(s=>s.key!=="app"&&s.key!=="polar-sport-catalog"&&!keys.has(s.key)).concat(importedSettings.filter(s=>s.key!=="polar-sport-catalog"));
   const catalog=P.mergeCatalog(P.catalogSetting(current.settings),P.catalogSetting(incoming.settings));if(catalog)settings.push(catalog);
   settings.push({key:"app",source:"import",lastUpdated:new Date().toISOString()});
-  return {daily:[...daily.values()],workouts:[...workouts.values()].map(w=>P.repairSport(w,catalog)),settings};
+  return N.merge({daily:[...daily.values()],workouts:[...workouts.values()].map(w=>P.repairSport(w,catalog)),settings},N.records(incoming.settings)).data;
 }
 $("importBtn").addEventListener("click",async()=>{
   if(!deadlineCheck()||mutationBusy)return;
@@ -821,7 +864,7 @@ $("exportBtn").addEventListener("click",async()=>{
 });
 $("clearBtn").addEventListener("click",async()=>{
   if(!deadlineCheck()||mutationBusy)return;
-  if(!confirm("Poistetaanko kaikki paikalliset harjoitus-, aktiivisuus- ja kehon mittaustiedot? Tämä ei poista salasanaa eikä Polar Flow -tietoja. Varmista, että sinulla on tarvittaessa salattu varmuuskopio."))return;
+  if(!confirm("Poistetaanko kaikki paikalliset harjoitus-, aktiivisuus-, ravitsemus- ja kehon mittaustiedot? Tämä ei poista salasanaa eikä Polar Flow -tietoja. Varmista, että sinulla on tarvittaessa salattu varmuuskopio."))return;
   const current=session;if(!current||!deadlineCheck())return;
   mutationBusy=true;
   try{if(await saveData(emptyVault(),current))toast("Paikalliset tiedot tyhjennetty. Salasanasi säilyy.")}
@@ -1207,11 +1250,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.12.3).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.13.0).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.12.3 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.13.0 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;

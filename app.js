@@ -29,6 +29,7 @@ let localDaily=[],localWorkouts=[],localCorrections=[],localHrLimits=null,localV
 let historyPeriod="year";
 let consumerView="dashboard",technicalMode=false,newSelections={month:null,year:null},trendSelection="12";
 let homeDay=null,dayGesture=null;
+let workoutSport="",workoutYear="",workoutMonth="",workoutSelected=null,workoutGesture=null;
 const $=id=>document.getElementById(id);
 const valid=R.number;
 const display=(n,unit="")=>n===null||n===undefined?"—":Number(n).toLocaleString("fi-FI",{maximumFractionDigits:1})+(unit?" "+unit:"");
@@ -176,12 +177,12 @@ function formatZoneTime(seconds){
   if(seconds===null||seconds===undefined)return "—";
   const n=Math.round(seconds);return n>=3600?Math.floor(n/3600)+" h "+Math.floor(n%3600/60)+" min "+(n%60)+" s":Math.floor(n/60)+" min "+(n%60)+" s";
 }
-function workoutHeartHtml(w){
+function workoutHeartHtml(w,showSummary=true){
   const hist=P.sanitizeHistogram(w.hrHistogram),native=P.sanitizeZones(w.hrZones);
   const manual=hist&&localHrLimits?R.heartZones(hist,localHrLimits):null;
   const zones=manual?.zones??native;
-  let html='<div class="workout-detail-body"><p><strong>Keskisyke: </strong>'+display(valid(w.avgHr),"bpm")+'<br><strong>Maksimisyke: </strong>'+display(valid(w.maxHr),"bpm")+'</p>';
-  if(!zones)return html+'<p class="muted">'+(hist?"Aseta omat sykerajat yläpuolelta, niin alueajat näkyvät.":"Sykealueiden kestoja ei löytynyt. Täydennä harjoitusten syketiedot Omat tiedot -sivulla.")+'</p></div>';
+  let html='<div class="workout-detail-body">'+(showSummary?'<p><strong>Keskisyke: </strong>'+display(valid(w.avgHr),"bpm")+'<br><strong>Maksimisyke: </strong>'+display(valid(w.maxHr),"bpm")+'</p>':'');
+  if(!zones)return html+'<p class="muted">'+(hist?"Aseta omat sykerajat harjoitushistoriassa, niin alueajat näkyvät.":"Sykealueiden kestoja ei löytynyt. Täydennä harjoitusten syketiedot Omat tiedot -sivulla.")+'</p></div>';
   const total=manual?manual.total:zones.reduce((n,z)=>n+z.seconds,0),den=manual?total:(valid(w.durationMin)!==null&&w.durationMin>0?w.durationMin*60:total);
   const colors=["#7899ad","#589b7a","#b69a37","#d17d39","#b84e59"];
   html+='<h4>Sykealueet</h4><p class="muted">'+(manual?"Omat rajat · laskettu sykemittauksista":"Polarin alkuperäiset harjoitusalueet")+'</p>';
@@ -239,8 +240,10 @@ function renderWorkouts(rows){
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function switchTab(name){
   const enteringBody=name==="body"&&consumerView!=="body";
+  if(name==="workout-browser"&&consumerView!=="workout-browser")resetWorkoutBrowser();
+  workoutGesture=null;
   if(name==="dev"){technicalMode=true;name="home"}
-  else if(["dashboard","summary-month","summary-year","trends","body"].includes(name))technicalMode=false;
+  else if(["dashboard","summary-month","summary-year","trends","body","workout-browser"].includes(name))technicalMode=false;
   else if(name!=="data")technicalMode=true;
   consumerView=name;
   $("mainBackBar").hidden=name==="dashboard";
@@ -527,6 +530,8 @@ function clearImport(){
 function clearRenderedData(){
   newSelections={month:null,year:null};trendSelection="12";consumerView="dashboard";technicalMode=false;
   localBody=[];bodyRange="12";bodyYear=null;bodyRefs=true;
+  resetWorkoutBrowser();for(const id of ["workoutSportFilter","workoutYearFilter","workoutMonthFilter","workoutJump","workoutBrowseContent"])$(id).innerHTML="";
+  for(const id of ["workoutBrowseDate","workoutBrowseCount"])$(id).textContent="";
   for(const id of ["bodyLatest","bodyHistory","bodyPreview","bodyTrendContent","bodyTrendYear"])$(id).innerHTML="";
   for(const id of ["bodyDate","bodyWeight","bodyWaist","bodyHeight"])$(id).value="";
   $("bodyStatus").textContent="";$("dashBodyNote").textContent="";$("bodyTrendRange").value="12";$("bodyRefs").checked=true;$("bodyTrendYearRow").hidden=true;
@@ -673,7 +678,7 @@ $("v4Import").addEventListener("click",async()=>{
       await new Promise(resolve=>setTimeout(resolve,0));
     }
     if(session!==current||!deadlineCheck())return;
-    if(!rows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.10.0: ei tallennettavia mittauksia.");return}
+    if(!rows.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.11.0: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"");
     if(!merged.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -683,7 +688,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(merged.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-aktiivisuustiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.10.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.11.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 async function saveV4Weight(clear=false){
@@ -1183,11 +1188,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.10.0).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.11.0).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.10.0 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.11.0 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1212,11 +1217,92 @@ function renderConsumerTrends(){
   html+='<article class="card"><h3>'+mean.name+'</h3>'+heroHtml(consumerFormat(mean.key,consumerMetric(mean.key,last.metrics)),escapeHtml(periodLabel(last.key)))+'<p class="muted">Koko mitatun ajan kestolla painotettu keskiarvo.</p>'+trendChart(mean,periods)+'<p class="fineprint">MET-aineiston ajallinen kattavuus ei välttämättä vastaa kellon ranteessaoloaikaa. Puuttuvaa mittausta ei täydennetä.</p></article>';
   target.innerHTML=html;
 }
+// 2.11 – read-only individual workouts, using the existing encrypted summaries.
+function resetWorkoutBrowser(){workoutSport="";workoutYear="";workoutMonth="";workoutSelected=null;workoutGesture=null}
+function workoutSportName(w){return typeof w.sport==="string"&&w.sport.trim()?w.sport:"Tuntematon laji"}
+function workoutBrowseRows(){
+  return localWorkouts.filter(w=>R.validDate(w.date)&&
+    (!workoutSport||workoutSportName(w)===workoutSport)&&(!workoutYear||w.date.slice(0,4)===workoutYear)&&(!workoutMonth||w.date.slice(5,7)===workoutMonth))
+    .sort((a,b)=>b.date.localeCompare(a.date));
+}
+function workoutSelectOptions(id,items,value){
+  $(id).innerHTML=items.map(([v,label])=>'<option value="'+escapeHtml(v)+'">'+escapeHtml(label)+'</option>').join("");
+  $(id).value=value;
+}
+function workoutBrowseIndex(rows){return rows.findIndex(w=>w.id===workoutSelected)}
+function workoutBrowseMetric(label,value){return '<div class="workout-browse-metric"><small>'+escapeHtml(label)+'</small><strong>'+escapeHtml(value)+'</strong></div>'}
+function workoutHistogramHtml(w){
+  const hist=P.sanitizeHistogram(w.hrHistogram);
+  if(!hist)return "";
+  const bins=new Map();
+  for(const [bpm,sec] of hist){if(sec<=0)continue;const low=Math.floor(bpm/10)*10;bins.set(low,(bins.get(low)||0)+sec)}
+  const data=[...bins].sort((a,b)=>a[0]-b[0]),total=data.reduce((n,x)=>n+x[1],0);
+  if(!total)return "";
+  return '<details class="workout-histogram"><summary>Sykejakauma lyöntitiheyden mukaan</summary><p class="muted">Mitattu aika 10 bpm:n väleissä. Ei ajallista sykekäyrää.</p>'+
+    data.map(([low,sec])=>'<div class="hr-zone-row"><strong>'+low+'–'+(low+9)+' bpm</strong><span>'+formatZoneTime(sec)+' ('+display(sec/total*100,"%")+')</span><div class="hr-zone-bar"><span style="width:'+(sec/total*100)+'%;background:#4779b8"></span></div></div>').join("")+'</details>';
+}
+function renderWorkoutBrowser(){
+  const sports=[...new Set(localWorkouts.map(workoutSportName))].sort((a,b)=>a.localeCompare(b,"fi"));
+  const years=[...new Set(localWorkouts.map(w=>w.date.slice(0,4)))].sort().reverse();
+  if(workoutSport&&!sports.includes(workoutSport))workoutSport="";
+  if(workoutYear&&!years.includes(workoutYear))workoutYear="";
+  workoutSelectOptions("workoutSportFilter",[["","Kaikki lajit"],...sports.map(s=>[s,s])],workoutSport);
+  workoutSelectOptions("workoutYearFilter",[["","Kaikki vuodet"],...years.map(y=>[y,y])],workoutYear);
+  const months=Array.from({length:12},(_,i)=>[String(i+1).padStart(2,"0"),new Date(2020,i,1).toLocaleDateString("fi-FI",{month:"long"})]);
+  workoutSelectOptions("workoutMonthFilter",[["","Kaikki kuukaudet"],...months],workoutMonth);
+  const rows=workoutBrowseRows();
+  let i=workoutBrowseIndex(rows);if(i<0)i=0;
+  const w=rows[i];workoutSelected=w?.id??null;
+  $("workoutNewer").disabled=!w||i===0;$("workoutOlder").disabled=!w||i===rows.length-1;
+  $("workoutBrowseDate").textContent=w?niceDate(w.date):"Ei harjoituksia";
+  $("workoutBrowseCount").textContent=w?(i+1)+" / "+rows.length+" harjoitusta":"0 harjoitusta";
+  $("workoutJump").disabled=!w;
+  workoutSelectOptions("workoutJump",w?rows.map((r,j)=>[String(j),niceDate(r.date)+" · "+workoutSportName(r)+" · "+duration(valid(r.durationMin))]):[["","Ei harjoituksia"]],w?String(i):"");
+  if(!w){$("workoutBrowseContent").innerHTML='<p class="muted">'+(localWorkouts.length?"Valituilla suodattimilla ei löytynyt harjoituksia. Vaihda lajia tai ajanjaksoa.":"Ei tallennettuja harjoituksia. Voit tuoda tiedot Omat tiedot -osiosta.")+'</p>';return;}
+  const min=valid(w.durationMin),km=valid(w.distanceKm);
+  const date=new Date(w.date+"T12:00:00").toLocaleDateString("fi-FI",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const metrics=[["Harjoituksen kesto",duration(min)],["Matka",display(km,"km")],["Keskisyke",display(valid(w.avgHr),"bpm")],["Maksimisyke",display(valid(w.maxHr),"bpm")]];
+  // A session-average speed is derived only from recorded duration and distance.
+  if(min>0&&km>0&&Number.isFinite(km/min*60)){
+    metrics.push(["Keskinopeus (laskettu)",display(km/min*60,"km/h")]);
+    const pace=Math.round(min*60/km);
+    if(Number.isSafeInteger(pace))metrics.push(["Keskivauhti (laskettu)",Math.floor(pace/60)+":"+String(pace%60).padStart(2,"0")+" min/km"]);
+  }
+  $("workoutBrowseContent").innerHTML='<div class="workout-browse-title"><h3>'+escapeHtml(workoutSportName(w))+'</h3><p class="muted">'+escapeHtml(date)+'</p></div><div class="workout-browse-grid">'+metrics.map(([a,b])=>workoutBrowseMetric(a,b)).join("")+'</div>'+workoutHeartHtml(w,false)+workoutHistogramHtml(w);
+}
+function moveWorkoutBrowse(delta){
+  if(!deadlineCheck()||consumerView!=="workout-browser")return;
+  const rows=workoutBrowseRows(),i=workoutBrowseIndex(rows),next=i+delta;
+  if(i>=0&&next>=0&&next<rows.length){workoutSelected=rows[next].id;renderWorkoutBrowser()}
+}
+for(const [id,set] of [["workoutSportFilter",v=>workoutSport=v],["workoutYearFilter",v=>workoutYear=v],["workoutMonthFilter",v=>workoutMonth=v]]){
+  $(id).addEventListener("change",()=>{if(deadlineCheck()){set($(id).value);workoutSelected=null;renderWorkoutBrowser()}});
+}
+$("workoutJump").addEventListener("change",()=>{if(deadlineCheck()){const row=workoutBrowseRows()[Number($("workoutJump").value)];if(row){workoutSelected=row.id;renderWorkoutBrowser()}}});
+$("workoutNewer").addEventListener("click",()=>moveWorkoutBrowse(-1));
+$("workoutOlder").addEventListener("click",()=>moveWorkoutBrowse(1));
+$("workoutSwipeArea").addEventListener("keydown",e=>{if(e.target!==$("workoutSwipeArea"))return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();moveWorkoutBrowse(e.key==="ArrowLeft"?-1:1)}});
+$("workoutSwipeArea").addEventListener("touchstart",e=>{
+  workoutGesture=null;
+  if(!deadlineCheck()||consumerView!=="workout-browser"||e.touches.length!==1)return;
+  const t=e.touches[0];workoutGesture={id:t.identifier,x:t.clientX,y:t.clientY};
+},{passive:true});
+$("workoutSwipeArea").addEventListener("touchmove",e=>{if(e.touches.length!==1)workoutGesture=null},{passive:true});
+$("workoutSwipeArea").addEventListener("touchcancel",()=>{workoutGesture=null},{passive:true});
+$("workoutSwipeArea").addEventListener("touchend",e=>{
+  const g=workoutGesture;workoutGesture=null;
+  if(!g||e.touches.length)return;
+  const t=Array.from(e.changedTouches).find(t=>t.identifier===g.id);if(!t)return;
+  const dx=t.clientX-g.x,dy=t.clientY-g.y;
+  if(Math.abs(dx)>=65&&Math.abs(dx)>Math.abs(dy)*1.5)moveWorkoutBrowse(dx<0?1:-1);
+},{passive:true});
+
 function refreshConsumer(){
   if(consumerView==="summary-month")renderConsumerSummary("month");
   if(consumerView==="summary-year")renderConsumerSummary("year");
   if(consumerView==="trends"){renderConsumerTrends();renderBodyTrends()}
   if(consumerView==="body")renderBody();
+  if(consumerView==="workout-browser")renderWorkoutBrowser();
 }
 $("summaryMonth").addEventListener("change",()=>{if(deadlineCheck()){newSelections.month=$("summaryMonth").value;renderConsumerSummary("month")}});
 $("summaryYear").addEventListener("change",()=>{if(deadlineCheck()){newSelections.year=$("summaryYear").value;renderConsumerSummary("year")}});

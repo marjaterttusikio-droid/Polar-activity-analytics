@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.10.0
+# Polar Activity Analytics 2.11.0
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.10.0. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.11.0. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,26 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 11 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.10.0.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.11.0.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.11.0 – yksittäisten harjoitusten selaus
+
+- Etusivun Harjoitteluanalytiikka avaa uusimman tallennetun harjoituksen.
+- Oletuksena kaikki lajit, vuodet ja kuukaudet. Valinnaiset laji-, vuosi-
+  ja kuukausisuodattimet yhdistyvät; tyhjä valinta ei rajaa tuloksia.
+- Vasemmalle pyyhkäisemällä vanhempi, oikealle pyyhkäisemällä uudempi.
+  Nuolipainikkeet ja harjoitusvalikko toimivat myös ilman kosketusnäyttöä.
+  Saman päivän harjoitukset säilyvät erillisinä; kellonaikaa ei tallenneta.
+- Yksittäisessä harjoituksessa näytetään kesto, matka, keskisyke,
+  maksimisyke ja sykealueajat sekä prosentit. Jos kesto ja matka ovat
+  positiivisia, näytetään niistä laskettu keskinopeus ja keskivauhti.
+  Mahdollisesta sykehistogrammista näytetään aika 10 bpm:n ryhmissä.
+- Ajallista sykekäyrää, nopeus- tai korkeuskäyrää ja GPS-reittiä ei
+  rakenneta yhteenvetotiedoista. Nykyinen aineisto ei sisällä niitä.
+- Ei uusia lajikohtaisia kehityskuvaajia eikä vertailua. Aikaisempi
+  harjoitushistoria, muut näkymät, tietokanta, tiedonhaku ja varmuuskopiot
+  säilyvät. V4-hakuohjelmaan ei tarvita muutoksia eikä uudelleentuontia.
 
 ## Uutta 2.10.0 – kehon mittaukset
 

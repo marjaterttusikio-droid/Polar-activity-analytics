@@ -256,3 +256,27 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .body-ref-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:.82rem}
 .body-ref-legend span{display:inline-flex;gap:5px;align-items:center}
 @media(max-width:350px){.body-history-row{flex-direction:column;align-items:stretch}.body-history-actions{justify-content:flex-start}.body-form-grid{grid-template-columns:1fr}}
+
+/* 2.11: individual workouts – horizontal swipe, normal vertical scrolling. */
+.workout-filters label,.workout-jump label{display:block;color:var(--muted);font-weight:650;font-size:13px;margin:0 0 5px}
+.workout-filter-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.workout-browser-nav{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:12px;margin:16px 0 3px}
+.workout-arrow{border:1px solid var(--line);border-radius:12px;min-height:48px;background:var(--surface);color:var(--ink);font:800 30px system-ui;cursor:pointer}
+.workout-arrow:disabled{opacity:.35;cursor:default}
+.workout-nav-center{text-align:center;min-width:0}
+.workout-nav-center strong{display:block;font-size:17px}
+.workout-nav-center small{display:block;font-size:13px;color:var(--muted);margin-top:3px}
+.workout-swipe-note{text-align:center;margin:6px 0}
+#workoutSwipeArea{touch-action:pan-y pinch-zoom;overflow-wrap:anywhere;min-height:120px}
+.workout-browse-title{border-bottom:1px solid var(--line);padding-bottom:13px;margin-bottom:14px}
+.workout-browse-title h3{font-size:clamp(20px,5.5vw,26px);font-weight:800}
+.workout-browse-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 15px}
+.workout-browse-metric{background:#eff4f7;border-radius:12px;padding:12px;min-width:0;display:grid;align-content:start;gap:5px}
+.workout-browse-metric small{color:#536578;font-size:12px;line-height:1.35}
+.workout-browse-metric strong{font-size:clamp(16px,4.6vw,23px);line-height:1.25;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.workout-swipe-card .workout-detail-body{padding:0;border:0}
+.workout-swipe-card .hr-zone-row{grid-template-columns:minmax(0,1fr) auto}
+.workout-swipe-card .hr-zone-row span{white-space:normal;text-align:right}
+.workout-histogram{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}
+.workout-jump select{max-width:100%;text-overflow:ellipsis}
+.workout-arrow:focus-visible,#workoutSwipeArea:focus-visible{outline:2px solid #4779b8;outline-offset:3px}

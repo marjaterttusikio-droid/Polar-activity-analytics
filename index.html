@@ -9,7 +9,7 @@
   <meta name="description" content="Henkilökohtainen Polar-aktiivisuuden analyysisovellus.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=2.12.2">
+  <link rel="stylesheet" href="styles.css?v=2.12.3">
   <title>Polar Activity Analytics</title>
 </head>
 <body>
@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.12.2 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.12.3 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -100,6 +100,10 @@
           <div><label for="workoutMonthFilter">Kuukausi</label><select id="workoutMonthFilter"><option value="">Kaikki kuukaudet</option></select></div>
         </div>
       </article>
+      <article class="card consumer-picker">
+        <p id="workoutUnknownCount" class="muted" aria-live="polite"></p>
+        <button type="button" id="workoutRepairSports" class="secondary-btn">Tunnista tallennetut lajit</button>
+      </article>
       <div class="workout-browser-nav" role="group" aria-label="Selaa harjoituksia">
         <button type="button" id="workoutNewer" class="workout-arrow" aria-label="Uudempi harjoitus">‹</button>
         <div class="workout-nav-center" aria-live="polite"><strong id="workoutBrowseDate"></strong><small id="workoutBrowseCount"></small></div>
@@ -109,6 +113,17 @@
       <article id="workoutSwipeArea" class="card workout-swipe-card" tabindex="0" aria-label="Harjoituksen tiedot. Selaa pyyhkäisemällä tai nuolinäppäimillä.">
         <div id="workoutBrowseContent" aria-live="polite"></div>
       </article>
+      <details id="workoutSportEditor" class="card consumer-picker" hidden>
+        <summary>Korjaa harjoituksen laji</summary>
+        <p class="muted" id="workoutSportEditStatus"></p>
+        <label for="workoutSportEdit">Oikea laji</label>
+        <select id="workoutSportEdit"></select>
+        <div id="workoutSportCustomRow" hidden>
+          <label for="workoutSportCustom">Lajin nimi</label>
+          <input id="workoutSportCustom" type="text" maxlength="160" autocomplete="off">
+        </div>
+        <button type="button" id="workoutSportSave" class="primary-btn" disabled>Tallenna laji</button>
+      </details>
       <article class="card consumer-picker workout-jump">
         <label for="workoutJump">Siirry harjoitukseen</label>
         <select id="workoutJump"></select>
@@ -335,13 +350,13 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.12.2 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.12.3 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="reports.js?v=2.12.2"></script>
-  <script src="vault.js?v=2.12.2"></script>
-  <script src="polar-import.js?v=2.12.2"></script>
-  <script src="v4.js?v=2.12.2"></script>
-  <script src="app.js?v=2.12.2"></script>
+  <script src="reports.js?v=2.12.3"></script>
+  <script src="vault.js?v=2.12.3"></script>
+  <script src="polar-import.js?v=2.12.3"></script>
+  <script src="v4.js?v=2.12.3"></script>
+  <script src="app.js?v=2.12.3"></script>
 </body>
 </html>

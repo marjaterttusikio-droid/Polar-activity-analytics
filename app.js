@@ -29,7 +29,7 @@ let localDaily=[],localWorkouts=[],localCorrections=[],localHrLimits=null,localV
 let historyPeriod="year";
 let consumerView="dashboard",technicalMode=false,newSelections={month:null,year:null},trendSelection="12";
 let homeDay=null,dayGesture=null;
-let workoutSport="",workoutYear="",workoutMonth="",workoutSelected=null,workoutGesture=null;
+let workoutSport="",workoutYear="",workoutMonth="",workoutSelected=null,workoutGesture=null,workoutEditId=null;
 const $=id=>document.getElementById(id);
 const valid=R.number;
 const display=(n,unit="")=>n===null||n===undefined?"—":Number(n).toLocaleString("fi-FI",{maximumFractionDigits:1})+(unit?" "+unit:"");
@@ -531,8 +531,8 @@ function clearImport(){
 function clearRenderedData(){
   newSelections={month:null,year:null};trendSelection="12";consumerView="dashboard";technicalMode=false;
   localBody=[];bodyRange="12";bodyYear=null;bodyRefs=true;
-  resetWorkoutBrowser();for(const id of ["workoutSportFilter","workoutYearFilter","workoutMonthFilter","workoutJump","workoutBrowseContent"])$(id).innerHTML="";
-  for(const id of ["workoutBrowseDate","workoutBrowseCount"])$(id).textContent="";
+  resetWorkoutBrowser();$("workoutSportEditor").open=false;$("workoutSportEditor").hidden=true;$("workoutSportCustom").value="";$("workoutSportCustomRow").hidden=true;$("workoutSportSave").disabled=true;for(const id of ["workoutSportEdit","workoutSportFilter","workoutYearFilter","workoutMonthFilter","workoutJump","workoutBrowseContent"])$(id).innerHTML="";
+  for(const id of ["workoutBrowseDate","workoutBrowseCount","workoutUnknownCount","workoutSportEditStatus"])$(id).textContent="";
   for(const id of ["bodyLatest","bodyHistory","bodyPreview","bodyTrendContent","bodyTrendYear"])$(id).innerHTML="";
   for(const id of ["bodyDate","bodyWeight","bodyWaist","bodyHeight"])$(id).value="";
   $("bodyStatus").textContent="";$("dashBodyNote").textContent="";$("bodyTrendRange").value="12";$("bodyRefs").checked=true;$("bodyTrendYearRow").hidden=true;
@@ -621,6 +621,7 @@ async function submitUnlock(e){
     }
     if(stamp!==epoch){await refreshLockState();return}
     lockMessage("");activateSession(opened);
+    if(session===opened)await repairStoredSports(true);
   }catch(err){
     if(stamp===epoch&&!session){lockMessage(err?.message||"Salatun tietokannan avaus epäonnistui.")}
   }finally{authBusy=false;if(!session){showLock();refreshLockState()}}
@@ -681,7 +682,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.2: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.3: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -691,7 +692,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.2: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.12.3: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 async function saveV4Weight(clear=false){
@@ -746,6 +747,7 @@ function safeImported(data){
     if(isDemo(w,"workouts"))continue;
     const out={id:w.id,date:w.date,source:"import"};
     if(typeof w.sport==="string")out.sport=w.sport.slice(0,256);
+    const manual=P.manualSportName(w);if(manual){out.sport=manual;out.sportManual=true;}
     const sportIds=P.sanitizeSportIds(w.sportIds);if(sportIds)out.sportIds=sportIds;
     // Keep supported summary metrics; never copy raw routes, GPS, exact
     // clock times, personal profiles, continuous samples or unknown fields.
@@ -769,9 +771,11 @@ function mergeImported(current,incoming){
   for(const w of incoming.workouts){
     const old=workouts.get(w.id),oldStamp=P.workoutStamp(old?.v4WorkoutFetchedAt),stamp=P.workoutStamp(w.v4WorkoutFetchedAt);
     // Merging an older backup must not undo newer V4 exercise corrections.
-    if(oldStamp&&(!stamp||stamp<oldStamp))workouts.set(w.id,{...w,...old});
-    else if(stamp)workouts.set(w.id,{...old,...w});
-    else workouts.set(w.id,{...old,...w});
+    const merged=oldStamp&&(!stamp||stamp<oldStamp)?{...w,...old}:{...old,...w};
+    const manual=P.manualSportName(old)||P.manualSportName(w);
+    if(manual){merged.sport=manual;merged.sportManual=true;}
+    else delete merged.sportManual;
+    workouts.set(w.id,merged);
   }
   const currentBody=new Map(B.records(current.settings).map(r=>[r.key,r]));
   const importedSettings=(incoming.settings||[]).map(r=>r.key.startsWith("body-")?{...currentBody.get(r.key),...r}:r),keys=new Set(importedSettings.map(s=>s.key));
@@ -1203,11 +1207,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.12.2).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.12.3).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.12.2 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.12.3 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1232,12 +1236,13 @@ function renderConsumerTrends(){
   html+='<article class="card"><h3>'+mean.name+'</h3>'+heroHtml(consumerFormat(mean.key,consumerMetric(mean.key,last.metrics)),escapeHtml(periodLabel(last.key)))+'<p class="muted">Koko mitatun ajan kestolla painotettu keskiarvo.</p>'+trendChart(mean,periods)+'<p class="fineprint">MET-aineiston ajallinen kattavuus ei välttämättä vastaa kellon ranteessaoloaikaa. Puuttuvaa mittausta ei täydennetä.</p></article>';
   target.innerHTML=html;
 }
-// 2.11 – read-only individual workouts, using the existing encrypted summaries.
-function resetWorkoutBrowser(){workoutSport="";workoutYear="";workoutMonth="";workoutSelected=null;workoutGesture=null}
+// Individual workout browser and encrypted manual sport corrections.
+function resetWorkoutBrowser(){workoutSport="";workoutYear="";workoutMonth="";workoutSelected=null;workoutGesture=null;workoutEditId=null}
 function workoutSportName(w){return typeof w.sport==="string"&&w.sport.trim()?w.sport:"Tuntematon laji"}
+function workoutSportKey(w){return P.unresolvedSport(w.sport)?"Tuntematon laji":workoutSportName(w)}
 function workoutBrowseRows(){
   return localWorkouts.filter(w=>R.validDate(w.date)&&
-    (!workoutSport||workoutSportName(w)===workoutSport)&&(!workoutYear||w.date.slice(0,4)===workoutYear)&&(!workoutMonth||w.date.slice(5,7)===workoutMonth))
+    (!workoutSport||workoutSportKey(w)===workoutSport)&&(!workoutYear||w.date.slice(0,4)===workoutYear)&&(!workoutMonth||w.date.slice(5,7)===workoutMonth))
     .sort((a,b)=>b.date.localeCompare(a.date));
 }
 function workoutSelectOptions(id,items,value){
@@ -1257,11 +1262,13 @@ function workoutHistogramHtml(w){
     data.map(([low,sec])=>'<div class="hr-zone-row"><strong>'+low+'–'+(low+9)+' bpm</strong><span>'+formatZoneTime(sec)+' ('+display(sec/total*100,"%")+')</span><div class="hr-zone-bar"><span style="width:'+(sec/total*100)+'%;background:#4779b8"></span></div></div>').join("")+'</details>';
 }
 function renderWorkoutBrowser(){
-  const sports=[...new Set(localWorkouts.map(workoutSportName))].sort((a,b)=>a.localeCompare(b,"fi"));
+  const sports=[...new Set(localWorkouts.map(workoutSportKey))].filter(s=>s!=="Tuntematon laji").sort((a,b)=>a.localeCompare(b,"fi"));
+  const unknown=localWorkouts.filter(w=>workoutSportKey(w)==="Tuntematon laji").length;
+  $("workoutUnknownCount").textContent="Tuntemattomia lajeja koko historiassa: "+unknown;
   const years=[...new Set(localWorkouts.map(w=>w.date.slice(0,4)))].sort().reverse();
-  if(workoutSport&&!sports.includes(workoutSport))workoutSport="";
+  if(workoutSport&&workoutSport!=="Tuntematon laji"&&!sports.includes(workoutSport))workoutSport="";
   if(workoutYear&&!years.includes(workoutYear))workoutYear="";
-  workoutSelectOptions("workoutSportFilter",[["","Kaikki lajit"],...sports.map(s=>[s,s])],workoutSport);
+  workoutSelectOptions("workoutSportFilter",[["","Kaikki lajit"],["Tuntematon laji","Tuntematon laji ("+unknown+")"],...sports.map(s=>[s,s])],workoutSport);
   workoutSelectOptions("workoutYearFilter",[["","Kaikki vuodet"],...years.map(y=>[y,y])],workoutYear);
   const months=Array.from({length:12},(_,i)=>[String(i+1).padStart(2,"0"),new Date(2020,i,1).toLocaleDateString("fi-FI",{month:"long"})]);
   workoutSelectOptions("workoutMonthFilter",[["","Kaikki kuukaudet"],...months],workoutMonth);
@@ -1273,6 +1280,7 @@ function renderWorkoutBrowser(){
   $("workoutBrowseCount").textContent=w?(i+1)+" / "+rows.length+" harjoitusta":"0 harjoitusta";
   $("workoutJump").disabled=!w;
   workoutSelectOptions("workoutJump",w?rows.map((r,j)=>[String(j),niceDate(r.date)+" · "+workoutSportName(r)+" · "+duration(valid(r.durationMin))]):[["","Ei harjoituksia"]],w?String(i):"");
+  renderSportEditor(w);
   if(!w){$("workoutBrowseContent").innerHTML='<p class="muted">'+(localWorkouts.length?"Valituilla suodattimilla ei löytynyt harjoituksia. Vaihda lajia tai ajanjaksoa.":"Ei tallennettuja harjoituksia. Voit tuoda tiedot Omat tiedot -osiosta.")+'</p>';return;}
   const min=valid(w.durationMin),km=valid(w.distanceKm);
   const date=new Date(w.date+"T12:00:00").toLocaleDateString("fi-FI",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
@@ -1285,6 +1293,55 @@ function renderWorkoutBrowser(){
   }
   $("workoutBrowseContent").innerHTML='<div class="workout-browse-title"><h3>'+escapeHtml(workoutSportName(w))+'</h3><p class="muted">'+escapeHtml(date)+'</p></div><div class="workout-browse-grid">'+metrics.map(([a,b])=>workoutBrowseMetric(a,b)).join("")+'</div>'+workoutHeartHtml(w,false)+workoutHistogramHtml(w);
 }
+function renderSportEditor(w){
+  const editor=$("workoutSportEditor");editor.hidden=!w;
+  const id=w?.id??null;
+  if(id!==workoutEditId){editor.open=false;workoutEditId=id;$("workoutSportCustom").value="";}
+  if(!w){$("workoutSportEdit").innerHTML="";$("workoutSportEditStatus").textContent="";$("workoutSportSave").disabled=true;return;}
+  const choices=P.sportChoices(session?.data.settings||[],localWorkouts),name=P.sanitizeManualSport(w.sport);
+  const old=$("workoutSportEdit").value;
+  const value=editor.open&&(old==="__custom__"||choices.includes(old))?old:name&&choices.includes(name)?name:"";
+  workoutSelectOptions("workoutSportEdit",[["","Valitse laji"],...choices.map(x=>[x,x]),["__custom__","Muu laji (kirjoita nimi)"]],value);
+  $("workoutSportEditStatus").textContent=niceDate(w.date)+" · "+workoutSportName(w)+(P.manualSportName(w)?" · Korjattu käsin":"")+" · Käsin valittu laji säilyy tuonneissa.";
+  updateSportEditor();
+}
+function updateSportEditor(){
+  const custom=$("workoutSportEdit").value==="__custom__";
+  $("workoutSportCustomRow").hidden=!custom;
+  $("workoutSportSave").disabled=!P.sanitizeManualSport(custom?$("workoutSportCustom").value:$("workoutSportEdit").value);
+}
+$("workoutSportEdit").addEventListener("change",updateSportEditor);
+$("workoutSportCustom").addEventListener("input",updateSportEditor);
+$("workoutSportSave").addEventListener("click",async()=>{
+  if(!deadlineCheck()||mutationBusy||consumerView!=="workout-browser")return;
+  const current=session,id=workoutSelected;
+  if(id===null||id!==workoutEditId)return;
+  const w=current.data.workouts.find(x=>x.id===id);
+  if(!w)return;
+  const name=P.sanitizeManualSport($("workoutSportEdit").value==="__custom__"?$("workoutSportCustom").value:$("workoutSportEdit").value);
+  if(!name)return;
+  if(!confirm("Tallennetaanko harjoituksen "+niceDate(w.date)+" lajiksi "+name+"?"))return;
+  if(session!==current||!deadlineCheck())return;
+  mutationBusy=true;$("workoutSportSave").disabled=true;
+  try{
+    const next=P.setManualSport(current.data,id,name);
+    if(next===current.data){toast("Laji on jo korjattu.");return;}
+    $("workoutSportEditor").open=false;
+    if(await saveData(next,current))toast("Harjoituksen laji tallennettu: "+name);
+  }catch(err){if(session===current)toast("Lajin tallennus epäonnistui: "+err.message);}
+  finally{mutationBusy=false;if(session===current)updateSportEditor();}
+});
+async function repairStoredSports(quiet=false){
+  if(!deadlineCheck()||mutationBusy)return;
+  const current=session;
+  const repaired=P.repairSports(current.data);
+  if(!repaired.changed){if(!quiet)toast("Ei uusia tunnistettavia lajeja. Tuntemattomat voi korjata käsin.");return;}
+  mutationBusy=true;
+  try{if(await saveData(repaired.data,current))toast("Tunnistettiin "+repaired.changed+" tallennettua harjoitusta.");}
+  catch(err){if(session===current)toast("Lajien tunnistus epäonnistui: "+err.message);}
+  finally{mutationBusy=false;}
+}
+$("workoutRepairSports").addEventListener("click",()=>repairStoredSports());
 function moveWorkoutBrowse(delta){
   if(!deadlineCheck()||consumerView!=="workout-browser")return;
   const rows=workoutBrowseRows(),i=workoutBrowseIndex(rows),next=i+delta;

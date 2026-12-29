@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.12.2
+# Polar Activity Analytics 2.12.3
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.12.2. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.12.3. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,21 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 11 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.12.2.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.12.3.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.12.3 – harjoituksen lajin käsinkorjaus
+
+Harjoitteluanalytiikassa valitse Tuntematon laji, halutessasi vuosi ja kuukausi.
+Valitse harjoitus ja avaa Korjaa harjoituksen laji. Valitse oikea laji tai
+kirjoita nimi, tallenna ja vahvista. Korjattu nimi säilyy V4-, datadumppi- ja
+varmuuskopiotoinneissa. Nykyinen käsin korjattu laji voittaa myös varmuuskopion
+eri lajimerkinnän samalle harjoitustunnisteelle. Muut harjoitustiedot säilyvät.
+
+Sovellus tarkistaa avatessa paikallisesti koko historian tunnistettavissa olevat
+lajit. Tunnista tallennetut lajit -painikkeella voi toistaa tarkistuksen.
+Tuntemattomia koodeja ei arvata, eikä puuttuvia tunnisteita voi palauttaa ilman
+alkuperäistä tietoa. V4-työkalu säilyy versiossa 1.3.3; ei automaattista hakua.
 
 ## Uutta 2.12.2 – BODYATTACK ja lajiluettelon korjaus
 

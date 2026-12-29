@@ -151,10 +151,33 @@
     const sports=[...new Set((ids||[]).map(id=>sportName(id)||(names.has(id)?sportName(names.get(id))||names.get(id):UNKNOWN_SPORT)))];
     return sports.length>1?"Monilaji ("+sports.join(" / ").slice(0,180)+")":sports[0]||UNKNOWN_SPORT;
   }
+  function unresolvedSport(name){return unknownSport(name)||name.includes(UNKNOWN_SPORT);}
+  function sanitizeManualSport(value){
+    if(typeof value!=="string"||value.length>160||/[\u0000-\u001f\u007f<>]/.test(value))return null;
+    const name=value.trim();if(unresolvedSport(name))return null;
+    return sportName(name)||name;
+  }
+  function manualSportName(row){return row?.sportManual===true?sanitizeManualSport(row.sport):null;}
+  function sportChoices(settings,workouts=[]){
+    return [...new Set([...Object.values(SPORT),...(catalogSetting(settings)?.entries||[]).map(e=>e.name),...workouts.map(w=>w.sport)].map(sanitizeManualSport).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fi"));
+  }
   function repairSport(row,catalog){
-    const ids=sanitizeSportIds(row.sportIds);if(!ids)return row;
-    const name=sportLabel(ids,catalog);
-    return improvesSport(row.sport,name)?{...row,sport:name}:row;
+    if(manualSportName(row))return row;
+    const ids=sanitizeSportIds(row.sportIds),legacyId=numericSportId(row.sport);
+    const name=ids?sportLabel(ids,catalog):legacyId?sportLabel([legacyId],catalog):sportName(row.sport);
+    if(!name||!improvesSport(row.sport,name))return row;
+    return {...row,sport:name,...(!ids&&legacyId?{sportIds:[legacyId]}:{})};
+  }
+  function repairSports(data){
+    const catalog=catalogSetting(data.settings);let changed=0;
+    const workouts=data.workouts.map(w=>{const fixed=repairSport(w,catalog);if(fixed!==w)changed++;return fixed;});
+    return {data:changed?{...data,workouts}:data,changed};
+  }
+  function setManualSport(data,id,name){
+    const sport=sanitizeManualSport(name);if(!sport)throw new Error("Valitse tai kirjoita laji.");
+    const old=data.workouts.find(w=>w.id===id);if(!old)throw new Error("Harjoitusta ei löytynyt.");
+    if(manualSportName(old)===sport&&old.sport===sport)return data;
+    return {...data,workouts:data.workouts.map(w=>w.id===id?{...w,sport,sportManual:true}:w)};
   }
   function sportFrom(row){
     if(!object(row))return null;
@@ -494,8 +517,8 @@
       const old=workouts.get(row.id);row=repairSport(row,catalog);
       if(!old){if(incoming.repairSportsOnly){stats.unmatchedWorkouts++;continue;}stats.newWorkouts++;workouts.set(row.id,row);continue;}
       stats.existingWorkouts++;if(incoming.year&&!old.date?.startsWith(incoming.year+"-")){stats.conflicts++;continue}const out={...old};
-      if(old.date===row.date&&improvesSport(old.sport,row.sport)){out.sport=row.sport;stats.sportUpdated++;}
-      else if(!incoming.repairSportsOnly&&!unknownSport(row.sport)&&!unknownSport(old.sport)&&old.sport!==row.sport)stats.conflicts++;
+      if(!manualSportName(old)&&old.date===row.date&&improvesSport(old.sport,row.sport)){out.sport=row.sport;stats.sportUpdated++;}
+      else if(!manualSportName(old)&&!incoming.repairSportsOnly&&!unknownSport(row.sport)&&!unknownSport(old.sport)&&old.sport!==row.sport)stats.conflicts++;
       if(!incoming.repairSportsOnly)for(const k of ["durationMin","distanceKm","avgHr","maxHr"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null)out[k]=row[k];else if(old[k]!==row[k])stats.conflicts++}
       if(old.date===row.date){
         if(!sanitizeSportIds(old.sportIds)&&sanitizeSportIds(row.sportIds)){out.sportIds=row.sportIds;stats.sportIdsUpdated++;}
@@ -508,7 +531,7 @@
       workouts.set(row.id,out);
     }
     const settings=current.settings.filter(x=>x.key!=="app").concat({key:"app",source:"import",lastUpdated:new Date().toISOString()});
-    return {data:{daily:[...daily.values()],workouts:[...workouts.values()],settings},stats};
+    const repaired=repairSports({daily:[...daily.values()],workouts:[...workouts.values()],settings});stats.sportUpdated+=repaired.changed;return {data:repaired.data,stats};
   }
   async function scan(files,{progress=()=>{},alive=()=>true,repairSportsOnly=false,activityOnly=false,year=""}={}){
     const daily=new Map(),workouts=new Map(),activityDates=new Map(),sampleCandidates=new Map(),stats={total:0,processed:0,training:0,activity:0,target:0,fitness:0,other:0,unsupported:0,errors:0,duplicates:0,conflicts:0,missingDuration:0,recognizedSports:0,rawActivityFiles:0,ambiguousCaloriesFiles:0,ambiguousDurationFiles:0};
@@ -701,7 +724,7 @@
       const next={...old};
       if(newer)next.date=row.date;
       const ids=sanitizeSportIds(row.sportIds);if(ids&&(newer||!sanitizeSportIds(old.sportIds)))next.sportIds=ids;
-      if(!unknownSport(row.sport)&&(improvesSport(old.sport,row.sport)||(newer&&!row.sport.includes(UNKNOWN_SPORT))))next.sport=row.sport;
+      if(!manualSportName(old)&&!unknownSport(row.sport)&&(improvesSport(old.sport,row.sport)||(newer&&!row.sport.includes(UNKNOWN_SPORT))))next.sport=row.sport;
       for(const k of ["durationMin","distanceKm","avgHr","maxHr","hrZones"]){
         if(row[k]!==undefined&&(newer||next[k]===undefined||next[k]===null))next[k]=row[k];
       }
@@ -722,6 +745,6 @@
     const settings=catalogChanged?current.settings.filter(x=>x.key!=="polar-sport-catalog").concat(catalog):current.settings;
     return {data:{...current,workouts:[...workouts.values()],settings},added,changed,unchanged,refreshed,repaired,catalogChanged,updated:added+changed+refreshed+repaired+Number(catalogChanged)};
   }
-  const api={sanitizeSportIds,catalogSetting,mergeCatalog,repairSport,parseV4Training,mergeV4Training,workoutStamp,scan,diagnose,sanitizeHistogram,sanitizeZones,heartHistogram,polarZones,stepSeries,calibratedSamples,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
+  const api={unresolvedSport,sanitizeManualSport,manualSportName,sportChoices,repairSports,setManualSport,sanitizeSportIds,catalogSetting,mergeCatalog,repairSport,parseV4Training,mergeV4Training,workoutStamp,scan,diagnose,sanitizeHistogram,sanitizeZones,heartHistogram,polarZones,stepSeries,calibratedSamples,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
   if(typeof module!=="undefined")module.exports=api;else root.PolarHistoryImport=api;
 })(typeof window!=="undefined"?window:globalThis);

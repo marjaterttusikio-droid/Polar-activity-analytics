@@ -280,3 +280,11 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .workout-histogram{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}
 .workout-jump select{max-width:100%;text-overflow:ellipsis}
 .workout-arrow:focus-visible,#workoutSwipeArea:focus-visible{outline:2px solid #4779b8;outline-offset:3px}
+
+/* Manual sport correction */
+#workoutSportEditor summary{font-weight:700;cursor:pointer}
+#workoutSportEditor[open] summary{margin-bottom:12px}
+#workoutSportEditor label{display:block;margin-top:12px}
+#workoutSportEditor select,#workoutSportCustom{width:100%;margin-top:5px}
+#workoutSportSave,#workoutRepairSports{width:100%;margin-top:12px}
+#workoutUnknownCount{margin:0}

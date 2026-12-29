@@ -72,7 +72,7 @@
     if(!validDate(start)||!validDate(end)||start>end)return [];
     const result=[];for(let t=Date.parse(start);t<=Date.parse(end);t+=86400000)result.push(iso(new Date(t)));return result;
   }
-  const estimatedStep=r=>r?.stepsMethod==="samples-estimated";
+  const estimatedStep=r=>["samples-estimated","v4-estimated"].includes(r?.stepsMethod);
   // A Flow total is a separate, manually supplied calendar-month aggregate.
   // Never synthesize daily values from it. Future/incomplete months are excluded.
   function monthlyCorrections(settings,today=localToday()){

@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.8.2
+# Polar Activity Analytics 2.9.0
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.8.2. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.9.0. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,18 +10,45 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 11 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.8.2.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.9.0.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.9.0 – manuaalinen Polar V4 -haku
+
+- Päivitä ensin pääsovellus, sitten polar-v4-test-repon worker.mjs versioon 1.2.0.
+- Avaa entinen V4-yhteystyökalu ja valitse 7 (oletus), 14 tai 30 päivää.
+  Mukaan otetaan vain päättyneet kalenteripäivät Suomen ajassa.
+- Haku käynnistyy vain käyttäjän painikkeesta ja OAuth-kirjautumisen jälkeen.
+  Ei ajoitusta, automaattista Polar-hakua eikä palvelimelle tallennettavia tietoja.
+- Lataa tuloksen JSON ja tuo se kohdasta Omat tiedot. Myös vanhat kuukausi-JSONit
+  ja salatut varmuuskopiot toimivat edelleen. Säilytä alkuperäiset datadumpit.
+- Jokainen päivämäärä säilytetään kerran. Uudempi haku voi korjata yhtä kattavan
+  mittaussarjan. Vajaa haku ei korvaa kattavampaa; vanhempi haku ei ohita
+  uudempaa. Aiemmat kuukausitiedostot täydentävät puuttuvaa tai kattavampaa dataa.
+  Hakuaika tallennetaan mittausryhmittäin. Identtisen tiedoston uudelleentuonti
+  ei lisää eikä muuta päivätietoja.
+- Päivittyvät V4-askelarviot korvaavat aiemmat V4-arviot (myös vanhan arvion,
+  jos se vastaa täsmälleen vanhaa V4-askelarvoa). Flow-, manuaalisia tai
+  tarkistettuja askelmääriä ja harjoituksia ei korvata.
+- Hakutyökalu näyttää etenemisen sekä tyhjät, virheelliset ja hakematta
+  jääneet päivät. Tuontinäkymä näyttää uudet, päivitetyt ja ennallaan olevat.
+- Etusivu, yhteenvedot, seitsemän kehityskuvaajaa, korjauskertoimet,
+  tietokannan salaus ja kehitysympäristö säilyvät.
+
+Myöhemmin: harjoitteluanalytiikka, FatSecret-ravitsemustiedot Android Health
+Connectin kautta, manuaalinen paino/pituus/vyötärö sekä BMI ja vyötärö–pituussuhde,
+yhdistetty analytiikka. Ei Samsung Healthia, FatSecretin suoraa API:a eikä
+painotietojen tuontia FatSecretistä. Ei toteutettu tässä versiossa.
 
 ## Korjaus 2.8.2 – ohjelmatiedostojen päivittyminen
 
 - Ohjelmatiedostot ja tyylit ladataan yksilöllisellä versioparametrilla,
   ja palvelutyöntekijä pyytää uuden välimuistin tiedostot uudelleen verkosta.
-- Etusivu → Kehityskuvaajat näyttää "Kuvaajakoodi 2.8.2 · 7 mittaria".
+- Etusivu → Kehityskuvaajat näyttää "Kuvaajakoodi 2.9.0 · 7 mittaria".
   Jos selain näyttää uuden HTML-version mutta vanhan kuvaajakoodin tai
   raporttilaskennan, tarkista, että kaikki 11 tiedostoa on julkaistu.
 - Sulje sovellus ja avaa uudelleen. Tarvittaessa avaa tavallinen sovellusosoite
-  selaimessa lisäten osoitteen loppuun ?v=2.8.2 ja päivitä sivu.
+  selaimessa lisäten osoitteen loppuun ?v=2.9.0 ja päivitä sivu.
   Älä poista sivustotietoja tai asenna tietokantaa uudelleen.
 - MET-laskentaa, tietokantaa ja korjauskertoimia ei muutettu.
 
@@ -85,8 +112,8 @@ josta käyvät ilmi tiedoston sisältämät ja laskettavissa olevat askel- ja
 MET-päivät, Polar-luokkapäivät, luokkien laskettu aika sekä mittausvälit. Se näkyy myös kun tiedot ovat jo tallennettu.
 Raaka-arvoja, henkilötunnisteita tai tiedostonimiä ei näytetä tarkistuksessa.
 Kopioi tarvittaessa tarkistusraportti; älä jaa alkuperäistä tiedostoa.
-Sama V4-kuukausitiedosto voidaan käyttää uudelleen. Cloudflareen ei tehdä
-muutoksia. 
+Vanhat V4-kuukausitiedostot ja uudet 7/14/30 päivän tiedostot voi tuoda uudelleen.
+Versio 2.9.0 edellyttää uuden latausvalikon saamiseksi workerin 1.2.0 päivitystä. 
 
 ## Mittarit
 

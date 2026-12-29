@@ -2,7 +2,7 @@
  * MET sample values are treated as estimates for the observed bucket only. */
 (function(root){
   "use strict";
-  const FORMAT="polar-activity-v4-samples-1", DAY=86400000;
+  const FORMAT="polar-activity-v4-samples-1", RANGE_FORMAT="polar-activity-v4-range-1", DAY=86400000;
   const validDate=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z"))&&new Date(Date.parse(s+"T00:00:00Z")).toISOString().slice(0,10)===s;
   const num=(v,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=max?v:null;
   function clock(t){
@@ -124,6 +124,15 @@
     const classes=classSummary(day);if(classes)Object.assign(out,classes);
     return Object.keys(out).length?out:null;
   }
+  const timestamp=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v?v:null;
+  const groups=[
+    ["stepMinutes","stepFetchedAt",["steps","stepMinutes"]],
+    ["metMinutes","metFetchedAt",["metMinutes","metSum","lightMin","moderateMin","vigorousMin"]],
+    ["classMinutes","classFetchedAt",["classMinutes","classLightMin","classModerateMin","classVigorousMin"]],
+    ["goalMinutes","goalFetchedAt",["goalMinutes","goalNet"]],
+    ["goalTarget","targetFetchedAt",["goalTarget"]],
+    ["goalPercent","percentFetchedAt",["goalPercent"]]
+  ];
   function sanitize(s){
     if(!s||typeof s!=="object")return null;
     const out={};
@@ -140,17 +149,34 @@
     if(num(s.goalTarget,100000)>0)out.goalTarget=s.goalTarget;
     if(num(s.goalMinutes,1440)>0&&num(s.goalNet,49*s.goalMinutes+1e-6)!==null){out.goalNet=s.goalNet;out.goalMinutes=s.goalMinutes}
     if(num(s.goalPercent,100000)!==null)out.goalPercent=s.goalPercent;
+    for(const [coverage,stamp] of groups)if(out[coverage]!==undefined&&timestamp(s[stamp]))out[stamp]=s[stamp];
     return Object.keys(out).length?out:null;
   }
   function parse(data,today=new Date().toISOString().slice(0,10)){
-    if(data?.format!==FORMAT||typeof data.month!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(data.month)||!Array.isArray(data.days)||data.days.length>31)throw Error("Valitse V4-yhteystyökalun lataama JSON.");
+    if(!Array.isArray(data?.days)||data.days.length>31)throw Error("Valitse V4-yhteystyökalun lataama JSON.");
+    const rolling=data.format===RANGE_FORMAT;
+    let requestedDates=[],label,errors=[],empty=0;
+    if(rolling){
+      const from=data.from,to=data.to;
+      const length=(Date.parse(to+"T00:00:00Z")-Date.parse(from+"T00:00:00Z"))/DAY+1;
+      if(!validDate(from)||!validDate(to)||to>today||![7,14,30].includes(length)||data.expectedDays!==length||!timestamp(data.fetchedAt))throw Error("V4-hakujakso on virheellinen.");
+      requestedDates=Array.from({length},(_,i)=>new Date(Date.parse(from+"T00:00:00Z")+i*DAY).toISOString().slice(0,10));
+      label=from+" – "+to;
+      if(!Array.isArray(data.failedDays)||!Array.isArray(data.emptyDays))throw Error("V4-haun tulostiedot puuttuvat.");
+      const classified=[...data.days.map(d=>d?.date),...data.emptyDays,...data.failedDays.map(d=>d?.date)];
+      if(classified.length!==length||new Set(classified).size!==length||classified.some(d=>!requestedDates.includes(d)))throw Error("V4-haun päivät eivät täsmää.");
+      errors=data.failedDays.map(d=>({date:d.date,error:typeof d.error==="string"?d.error.slice(0,160):"Tuntematon virhe"}));empty=data.emptyDays.length;
+    }else{
+      if(data.format!==FORMAT||typeof data.month!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(data.month))throw Error("Valitse V4-yhteystyökalun lataama JSON.");
+      label=data.month;errors=Array.isArray(data.failedDays)?data.failedDays.filter(d=>validDate(d?.date)).map(d=>({date:d.date,error:typeof d.error==="string"?d.error.slice(0,160):"Tuntematon virhe"})):[];empty=Array.isArray(data.emptyDays)?data.emptyDays.length:0;
+    }
     const seen=new Set(),rows=[],stats={days:data.days.length,rawSteps:0,rawMet:0,rawClasses:0,classes:0,classMinutes:0,steps:0,met:0,metMinutes:0,intervals:[],metNonpositiveDays:0,metUnusableDays:0,goal:0,goalTargets:0};
     const intervals=new Set();
     for(const day of data.days){
-      if(!validDate(day?.date)||!day.date.startsWith(data.month+"-")||day.date>today||seen.has(day.date))throw Error("V4-tiedostossa on virheellinen tai toistuva päivä.");
+      if(!validDate(day?.date)||(rolling?!requestedDates.includes(day.date):!day.date.startsWith(data.month+"-"))||day.date>today||seen.has(day.date))throw Error("V4-tiedostossa on virheellinen tai toistuva päivä.");
       seen.add(day.date);
-      const groups=Array.isArray(day.devices)?day.devices:[];
-      const series=groups.filter(Array.isArray).flat();
+      const deviceGroups=Array.isArray(day.devices)?day.devices:[];
+      const series=deviceGroups.filter(Array.isArray).flat();
       const rawMet=series.filter(s=>Array.isArray(s?.met?.values)&&s.met.values.length);
       if(series.some(s=>Array.isArray(s?.steps?.values)&&s.steps.values.length))stats.rawSteps++;
       if(series.some(s=>Array.isArray(s?.classes)&&s.classes.length))stats.rawClasses++;
@@ -166,35 +192,63 @@
         if(summary.metMinutes>0){stats.met++;stats.metMinutes+=summary.metMinutes}
         if(summary.goalTarget>0)stats.goalTargets++;
         if(goal(summary)!==null)stats.goal++;
+        if(rolling)for(const [coverage,stamp] of groups)if(summary[coverage]!==undefined)summary[stamp]=data.fetchedAt;
         rows.push({date:day.date,v4:summary});
       }
       if(rawMet.length&&!summary?.metMinutes)stats.metUnusableDays++;
     }
     stats.intervals=[...intervals].sort((a,b)=>a-b).slice(0,20);
-    return {month:data.month,rows,stats,requested:Number.isInteger(data.expectedDays)&&data.expectedDays>=1&&data.expectedDays<=31?data.expectedDays:null};
+    return {month:label,rows,stats,errors,empty,requestedDates,requested:Number.isInteger(data.expectedDays)&&data.expectedDays>=1&&data.expectedDays<=31?data.expectedDays:null};
   }
   function mergedSummary(old,incoming){
     const a=sanitize(old)||{},b=sanitize(incoming)||{},out={...a};
-    if(b.stepMinutes!==undefined&&(a.stepMinutes===undefined||b.stepMinutes>a.stepMinutes))for(const k of ["steps","stepMinutes"])out[k]=b[k];
-    if(b.metMinutes!==undefined&&(a.metMinutes===undefined||b.metMinutes>a.metMinutes))for(const k of ["metMinutes","metSum","lightMin","moderateMin","vigorousMin"])out[k]=b[k];
-    if(b.classMinutes!==undefined&&(a.classMinutes===undefined||b.classMinutes>a.classMinutes))for(const k of ["classMinutes","classLightMin","classModerateMin","classVigorousMin"])out[k]=b[k];
-    if(b.goalTarget!==undefined)out.goalTarget=b.goalTarget;
-    if(b.goalMinutes!==undefined&&(a.goalMinutes===undefined||b.goalMinutes>=a.goalMinutes)){out.goalNet=b.goalNet;out.goalMinutes=b.goalMinutes}
-    if(b.goalPercent!==undefined)out.goalPercent=b.goalPercent;
+    for(const [coverage,stamp,fields] of groups){
+      if(b[coverage]===undefined)continue;
+      const dated=!!b[stamp], oldDated=!!a[stamp];
+      // Never replace a more complete measurement with a shorter one.
+      // A newer manual export can correct an equally covered measurement.
+      const duration=fields.length>1;
+      let use=a[coverage]===undefined;
+      if(!use){
+        if(duration){
+          use=b[coverage]>a[coverage] || (b[coverage]===a[coverage]&&dated&&(!oldDated||b[stamp]>=a[stamp]));
+          if(coverage==="goalMinutes"&&b[coverage]===a[coverage]&&!oldDated&&!dated)use=true;
+        }else use=dated?(!oldDated||b[stamp]>=a[stamp]):!oldDated;
+        if(dated&&oldDated&&b[stamp]<a[stamp])use=false;
+      }
+      if(use){
+        for(const k of fields)out[k]=b[k];
+        if(dated)out[stamp]=b[stamp];
+        else if(!oldDated)delete out[stamp];
+      }
+    }
     return sanitize(out);
   }
   function merge(current,rows){
-    const daily=new Map(current.daily.map(x=>[x.date,x]));let updated=0,filledSteps=0,metDays=0;
+    const original=new Map(current.daily.map(x=>[x.date,x])),daily=new Map(original),seen=new Set();let filledSteps=0,metDays=0,added=0,changed=0,unchanged=0,refreshed=0;
     for(const row of rows){
       const old=daily.get(row.date),v4=mergedSummary(old?.v4,row.v4);if(!v4)continue;
       const next={...(old||{date:row.date,source:"import"}),v4};
-      // Never replace pre-existing steps, including older estimates.
-      if(next.steps===undefined||next.steps===null){if(v4.steps!==undefined){next.steps=v4.steps;next.stepsMethod="samples-estimated";filledSteps++}}
-      if(JSON.stringify(old)!==JSON.stringify(next))updated++;
-      if(v4.metMinutes!==undefined)metDays++;
-      daily.set(row.date,next);
+      // V4-owned steps or legacy estimates matching the old V4 estimate can
+      // be refreshed. Manual / checked or conflicting totals stay untouched.
+      if(next.steps===undefined||next.steps===null){if(v4.steps!==undefined){next.steps=v4.steps;next.stepsMethod="v4-estimated";filledSteps++}}
+      else if(v4.steps!==undefined&&(next.stepsMethod==="v4-estimated"||
+        (next.stepsMethod==="samples-estimated"&&row.v4.stepFetchedAt&&old.v4?.steps===old.steps&&v4.stepFetchedAt===row.v4.stepFetchedAt))){
+        next.steps=v4.steps;next.stepsMethod="v4-estimated";
+      }
+      seen.add(row.date);daily.set(row.date,next);
     }
-    return {data:{...current,daily:[...daily.values()]},updated,filledSteps,metDays};
+    for(const date of seen){
+      const old=original.get(date),next=daily.get(date);
+      if(next.v4.metMinutes!==undefined)metDays++;
+      if(!old)added++;
+      else if(JSON.stringify(old)!==JSON.stringify(next)){
+        const measured=r=>{const v4={...r.v4};for(const [,stamp] of groups)delete v4[stamp];return {...r,v4}};
+        if(JSON.stringify(measured(old))!==JSON.stringify(measured(next)))changed++;
+        else {unchanged++;refreshed++}
+      }else unchanged++;
+    }
+    return {data:{...current,daily:[...daily.values()]},updated:added+changed+refreshed,added,changed,unchanged,refreshed,filledSteps,metDays};
   }
   const weight=v=>typeof v==="number"&&Number.isFinite(v)&&v>=20&&v<=400?v:null;
   function refWeight(settings){return weight((Array.isArray(settings)?settings:[]).find(x=>x.key==="v4-weight")?.kg)}
@@ -228,6 +282,6 @@
     }
     return [...months.values()].sort((a,b)=>b.key.localeCompare(a.key));
   }
-  const api={FORMAT,parse,sanitize,merge,derive,refWeight,weight,refFactor,factor,DEFAULT_FACTOR,GOAL_FACTOR,mergedSummary,summarizeDay,coverage};
+  const api={FORMAT,RANGE_FORMAT,parse,sanitize,merge,derive,refWeight,weight,refFactor,factor,DEFAULT_FACTOR,GOAL_FACTOR,mergedSummary,summarizeDay,coverage};
   if(typeof module!=="undefined")module.exports=api;else root.PolarV4=api;
 })(typeof window!=="undefined"?window:globalThis);

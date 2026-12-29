@@ -236,3 +236,23 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 /* 2.8.1 – MET range descriptions within the shared chart legend. */
 .met-chart-legend{display:grid;gap:7px}.met-chart-legend>div{display:flex;align-items:flex-start;gap:6px}.met-chart-legend .summary-zone-dot{margin-top:4px}.met-chart-legend strong,.met-chart-legend small{display:block}.met-chart-legend small{font-size:inherit;line-height:1.45}
+
+/* 2.10.0 Body measurement workflow and charts */
+.body-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:12px 0}
+.body-form-grid label{display:flex;flex-direction:column;gap:4px;min-width:0}
+.body-form-grid label:last-child{grid-column:1/-1}
+.body-preview{background:#edf5f3;border-radius:12px;padding:12px;margin:12px 0}
+.body-preview small,.body-summary-item small,.body-history-row small{display:block;color:#546777;font-size:.82rem;margin-top:3px;overflow-wrap:anywhere}
+.body-preview strong,.body-summary-item strong{display:block;overflow-wrap:anywhere}
+.body-latest-grid .metric-card{min-width:0;overflow-wrap:anywhere}
+.body-history-row{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #e1e8ed}
+.body-history-row:last-child{border-bottom:0}
+.body-history-actions{display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;flex-shrink:0}
+.body-history-actions .secondary-btn,.body-history-actions .text-btn{width:auto;padding:6px 9px;margin:0;font-size:.85rem}
+.body-summary-item{padding:10px 0;border-bottom:1px solid #e1e8ed}
+.body-summary-item:last-child{border-bottom:0}
+.body-summary-item .summary-pair{margin:8px 0;gap:8px}
+.body-chart{width:100%;height:auto;max-height:300px;display:block;margin:10px 0}
+.body-ref-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:.82rem}
+.body-ref-legend span{display:inline-flex;gap:5px;align-items:center}
+@media(max-width:350px){.body-history-row{flex-direction:column;align-items:stretch}.body-history-actions{justify-content:flex-start}.body-form-grid{grid-template-columns:1fr}}

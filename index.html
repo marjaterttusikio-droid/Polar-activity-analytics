@@ -9,7 +9,7 @@
   <meta name="description" content="Henkilökohtainen Polar-aktiivisuuden analyysisovellus.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=2.9.0">
+  <link rel="stylesheet" href="styles.css?v=2.10.0">
   <title>Polar Activity Analytics</title>
 </head>
 <body>
@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.9.0 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.10.0 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -58,6 +58,7 @@
       </button>
       <button type="button" class="dashboard-link dashboard-tile" data-view="summary-year"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">▥</span><span class="dashboard-copy"><strong>Vuosiyhteenveto</strong><small>Koko vuoden aktiivisuus ja harjoittelu</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
       <button type="button" class="dashboard-link dashboard-tile" data-view="trends"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">↗</span><span class="dashboard-copy"><strong>Kehityskuvaajat</strong><small>Kuukaudet ja vuodet rinnakkain</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
+      <button type="button" class="dashboard-link dashboard-tile" data-view="body"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">▤</span><span class="dashboard-copy"><strong>Kehon mittaukset</strong><small id="dashBodyNote">Paino, pituus, vyötärö, BMI ja vyötärö-pituussuhde</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
       <h3 class="dashboard-subhead">Tietojen hallinta ja kehitys</h3>
       <button type="button" class="dashboard-link dashboard-tile dashboard-small" data-view="data"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">▣</span><span class="dashboard-copy"><strong>Omat tiedot</strong><small>Tuo Polar-tietoja · varmuuskopiot</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
       <button type="button" class="dashboard-link dashboard-tile dashboard-small" data-view="dev"><span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">⚙</span><span class="dashboard-copy"><strong>Testi- ja kehitysympäristö</strong><small>Nykyinen yksityiskohtainen käyttöliittymä</small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span></button>
@@ -78,8 +79,46 @@
       <div class="consumer-picker"><label for="trendRange">Aikaväli</label><select id="trendRange"><option value="6">6 kuukautta</option><option value="12" selected>12 kuukautta</option><option value="24">24 kuukautta</option><option value="month">Kaikki kuukaudet</option><option value="year">Kaikki vuodet</option></select></div>
       <p id="trendCodeVersion" class="fineprint" role="status">Kuvaajakoodin versio ei vielä vahvistunut.</p>
       <div id="trendContent" aria-live="polite"></div>
+      <div class="section-heading"><h2>Kehon mittausten kehitys</h2></div>
+      <article class="card">
+        <label for="bodyTrendRange">Kehon mittausten aikaväli</label>
+        <select id="bodyTrendRange"><option value="30">Viimeiset 30 päivää</option><option value="3">3 kuukautta</option><option value="6">6 kuukautta</option><option value="12" selected>12 kuukautta</option><option value="year">Valittu kalenterivuosi</option><option value="all">Koko mittaushistoria</option></select>
+        <div id="bodyTrendYearRow" hidden><label for="bodyTrendYear">Vuosi</label><select id="bodyTrendYear"></select></div>
+        <label class="compare-auto"><input type="checkbox" id="bodyRefs" checked> Näytä yleiset viitealueet</label>
+      </article>
+      <div id="bodyTrendContent" aria-live="polite"></div>
     </section>
 
+    <section id="body" class="panel consumer">
+      <div class="section-heading"><h2>Kehon mittaukset</h2></div>
+      <article class="card" id="bodyLatest"></article>
+      <article class="card">
+        <h3>Uusi tai muokattava mittaus</h3>
+        <form id="bodyForm">
+          <label for="bodyDate">Mittauspäivä</label>
+          <input type="date" id="bodyDate" required min="1900-01-01">
+          <div class="body-form-grid">
+            <label>Paino (kg)<input id="bodyWeight" type="number" step="any" min="1" max="500" inputmode="decimal" placeholder="Valinnainen"></label>
+            <label>Vyötärön ympärys (cm)<input id="bodyWaist" type="number" step="any" min="20" max="300" inputmode="decimal" placeholder="Valinnainen"></label>
+            <label>Pituus (cm)<input id="bodyHeight" type="number" step="any" min="40" max="300" inputmode="decimal" placeholder="Valinnainen"></label>
+          </div>
+          <p class="fineprint">Syötä vain kyseisen päivän todelliset mittaukset. Pituus säilyy laskennassa seuraavaan pituusmittaukseen asti. Aiemman päivän muuttaminen: valitse päivämäärä. Tyhjennetty kenttä poistetaan valitulta päivältä vahvistuksen jälkeen.</p>
+          <div id="bodyPreview" class="body-preview" aria-live="polite"></div>
+          <button type="submit" class="primary-btn" id="bodySave">Tallenna mittaus</button>
+          <button type="button" class="text-btn" id="bodyToday">Tämän päivän mittaus</button>
+          <p id="bodyStatus" role="status" class="fineprint"></p>
+        </form>
+      </article>
+      <article class="card">
+        <h3>Mittaushistoria</h3>
+        <div id="bodyHistory"></div>
+      </article>
+      <article class="card"><h3>Viitearvot ja laskenta</h3>
+        <p class="fineprint">BMI = paino (kg) / pituus (m)². Vyötärö-pituussuhde = vyötärön ympärys (cm) / pituus (cm). Käytetään viimeisimpiä kyseiseen ajankohtaan mennessä mitattuja arvoja. Mittarit eivät yksin määritä terveydentilaa. BMI:n yleinen aikuisten luokittelu ei huomioi ikää tai lihasmassaa. NICE:n vyötärö-pituussuhteen riskiluokat koskevat aikuisia, joiden BMI on alle 35.</p>
+        <p class="fineprint">Lähteet: <a href="https://www.terveyskirjasto.fi/dlk01001" target="_blank" rel="noopener noreferrer">Duodecim, Painoindeksi</a> · <a href="https://www.nice.org.uk/guidance/ng246/chapter/identifying-and-assessing-overweight-obesity-and-central-adiposity" target="_blank" rel="noopener noreferrer">NICE, NG246</a>.</p>
+        <p class="fineprint">Kehon mittaukset eivät muuta Polarin kokonaiskalorien vertailupainoa.</p>
+      </article>
+    </section>
     <section id="home" class="panel">
       <div class="section-heading"><h2 id="homeDate">Tänään</h2></div>
       <div class="day-navigation">
@@ -269,13 +308,13 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.9.0 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.10.0 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="reports.js?v=2.9.0"></script>
-  <script src="vault.js?v=2.9.0"></script>
-  <script src="polar-import.js?v=2.9.0"></script>
-  <script src="v4.js?v=2.9.0"></script>
-  <script src="app.js?v=2.9.0"></script>
+  <script src="reports.js?v=2.10.0"></script>
+  <script src="vault.js?v=2.10.0"></script>
+  <script src="polar-import.js?v=2.10.0"></script>
+  <script src="v4.js?v=2.10.0"></script>
+  <script src="app.js?v=2.10.0"></script>
 </body>
 </html>

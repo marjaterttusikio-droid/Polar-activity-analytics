@@ -286,6 +286,80 @@
     const minutes=rows.map(m=>m.total),total=minutes.reduce((a,b)=>a+b,0);
     return {minutes,total,percent:total>0?minutes.map(n=>100*n/total):null,coverage};
   }
-  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,v4Fields,v4Comparable,v4CoveragePercent,classComparisonWarning,visibleV4Fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage,monthComparisons,comparisonValue,zoneDistribution,metDistribution};
+  // Body measurements are stored as independent, dated settings records.
+  // Existing vault schema and Polar import paths remain unchanged.
+  const Body=(()=>{
+    const fields=["weight","waist","height"],limits={weight:[1,500],waist:[20,300],height:[40,300]};
+    const names={weight:"Paino",waist:"Vyötärön ympärys",height:"Pituus",bmi:"BMI",whtr:"Vyötärö-pituussuhde"};
+    const validValue=(k,v)=>typeof v==="number"&&Number.isFinite(v)&&v>=limits[k][0]&&v<=limits[k][1];
+    function clean(row,today=localToday()){
+      if(!row||typeof row.key!=="string"||!row.key.startsWith("body-"))return null;
+      const date=row.key.slice(5);
+      if(!validDate(date)||date<"1900-01-01"||date>today)return null;
+      const out={key:"body-"+date};
+      for(const k of fields)if(validValue(k,row[k]))out[k]=row[k];
+      return fields.some(k=>out[k]!==undefined)?out:null;
+    }
+    function records(settings,today=localToday()){
+      const map=new Map();
+      for(const row of Array.isArray(settings)?settings:[]){
+        const v=clean(row,today);if(v)map.set(v.key,{...map.get(v.key),...v});
+      }
+      return [...map.values()].sort((a,b)=>a.key.localeCompare(b.key));
+    }
+    function at(rows,date){
+      const out={};
+      for(const row of rows){
+        const d=row.key.slice(5);if(d>date)break;
+        for(const k of fields)if(row[k]!==undefined)out[k]={value:row[k],date:d};
+      }
+      if(out.weight&&out.height)out.bmi={value:out.weight.value/(out.height.value/100)**2,date:out.weight.date>out.height.date?out.weight.date:out.height.date,weightDate:out.weight.date,heightDate:out.height.date};
+      if(out.waist&&out.height)out.whtr={value:out.waist.value/out.height.value,date:out.waist.date>out.height.date?out.waist.date:out.height.date,waistDate:out.waist.date,heightDate:out.height.date};
+      return out;
+    }
+    const bmiBands=[
+      {low:0,high:18.5,label:"Alipaino",color:"#dbeaf8",short:"Alle 18,5"},
+      {low:18.5,high:25,label:"Normaalipaino",color:"#d8efdf",short:"18,5–alle 25"},
+      {low:25,high:30,label:"Ylipaino",color:"#fcf0cb",short:"25–alle 30"},
+      {low:30,high:35,label:"Lihavuus, luokka I",color:"#fbe1c8",short:"30–alle 35"},
+      {low:35,high:40,label:"Lihavuus, luokka II",color:"#f6c6b3",short:"35–alle 40"},
+      {low:40,high:Infinity,label:"Lihavuus, luokka III",color:"#f1b6bb",short:"40 tai yli"}
+    ];
+    const whtrBands=[
+      {low:0,high:.4,label:"Alle luokitellun viitealueen",color:"#dbeaf8",short:"Alle 0,40"},
+      {low:.4,high:.5,label:"Tavanomainen viitealue",color:"#d8efdf",short:"0,40–alle 0,50"},
+      {low:.5,high:.6,label:"Kohonnut terveysriski",color:"#fcf0cb",short:"0,50–alle 0,60"},
+      {low:.6,high:Infinity,label:"Selvemmin kohonnut terveysriski",color:"#f1b6bb",short:"0,60 tai yli"}
+    ];
+    function classification(k,value){
+      if(!Number.isFinite(value)||value<0)return null;
+      return (k==="bmi"?bmiBands:k==="whtr"?whtrBands:[]).find(b=>value>=b.low&&value<b.high)||null;
+    }
+    // A real observation on a weight/waist day is counted once. Height changes
+    // update calculated values, but do not manufacture new weight/waist observations.
+    function points(rows,k,start,end){
+      const out=[];let state={};
+      for(const row of rows){
+        const date=row.key.slice(5);if(date>end)break;
+        for(const f of fields)if(row[f]!==undefined)state[f]={value:row[f],date};
+        if(date<start)continue;
+        if(fields.includes(k)&&row[k]!==undefined)out.push({date,value:row[k],actual:true});
+        if(k==="bmi"&&state.weight&&state.height&&(row.weight!==undefined||row.height!==undefined))
+          out.push({date,value:state.weight.value/(state.height.value/100)**2,actual:row.weight!==undefined,weightDate:state.weight.date,heightDate:state.height.date});
+        if(k==="whtr"&&state.waist&&state.height&&(row.waist!==undefined||row.height!==undefined))
+          out.push({date,value:state.waist.value/state.height.value,actual:row.waist!==undefined,waistDate:state.waist.date,heightDate:state.height.date});
+      }
+      return out;
+    }
+    function summary(rows,k,start,end){
+      const obs=points(rows,k,start,end).filter(p=>p.actual);
+      const latest=at(rows,end)[k]||null,prior=at(rows, new Date(Date.parse(start+"T00:00:00Z")-86400000).toISOString().slice(0,10))[k]||null;
+      const first=obs[0]||null,baseline=prior||first;
+      const event=points(rows,k,start,end).at(-1)||null;
+      return {latest,avg:obs.length?obs.reduce((s,p)=>s+p.value,0)/obs.length:null,n:obs.length,change:event&&baseline&&(prior||event.date!==baseline.date)?event.value-baseline.value:null,baselineDate:baseline?.date??null};
+    }
+    return {fields,names,limits,validValue,clean,records,at,points,summary,classification,bmiBands,whtrBands};
+  })();
+  const api={validDate,number,validHrLimits,hrLimits,heartZones,monthlyCorrections,estimatedStep,localToday,fields,v4Fields,v4Comparable,v4CoveragePercent,classComparisonWarning,visibleV4Fields,range,days,summarize,buckets,change,compareRanges,keyFor,previousKey,historySeries,monthlyCoverage,monthComparisons,comparisonValue,zoneDistribution,metDistribution,Body};
   if(typeof module!=='undefined')module.exports=api;else root.PolarReports=api;
 })(typeof window!=='undefined'?window:globalThis);

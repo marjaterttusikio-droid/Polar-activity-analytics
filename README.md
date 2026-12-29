@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.9.0
+# Polar Activity Analytics 2.10.0
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.9.0. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.10.0. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,40 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 11 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.9.0.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.10.0.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.10.0 – kehon mittaukset
+
+- Etusivun Kehon mittaukset -kortin kautta lisätään paino, vyötärön ympärys
+  ja pituus päivämääräkohtaisesti. Kaikki kentät ovat toisistaan riippumattomia.
+  Valitse päivämäärä tai Muokkaa historiassa; tyhjennetyn aiemman kentän
+  poistaminen vaatii vahvistuksen. Poista poistaa valitun päivän mittaukset.
+- Pituus syötetään kerran (päivämäärällä, josta se on tiedossa), muutokset
+  tallennetaan tarvittaessa uudelle päivälle. Ei ikäryhmäjaottelua.
+- BMI = kg / m² ja vyötärö-pituussuhde = cm / cm. Laskenta käyttää vain
+  viimeisimpiä mittauksia kyseiseen ajankohtaan mennessä. Alkuperäisiä
+  mittauksia ei täydennetä keinotekoisesti. Lähtötietojen päivät näytetään.
+- Kehityskuvaajissa neljä lisäkuvaajaa: paino, vyötärö, BMI, vyötärö-pituussuhde.
+  Oma aikavalinta: 30 päivää, 3/6/12 kuukautta, valittu vuosi, koko historia.
+  BMI:n ja vyötärö-pituussuhteen viitealueet voi piilottaa. Luokittelu
+  pyöristämättömistä arvoista. NICE:n riskiluokittelu koskee BMI:tä alle 35;
+  muualla selite rajoittaa tulkintaa. BMI:n yleinen aikuisten luokittelu
+  ei huomioi ikää tai lihasmassaa. Ei diagnoosia tai henkilökohtaista tavoitetta.
+- Kuukausi- ja vuosiyhteenvedoissa viimeisin jakson loppuun mennessä,
+  todellisten mittauspäivien keskiarvo, mittausten määrä, muutos edeltävään
+  mittaukseen tai jakson ensimmäiseen. BMI-keskiarvo painopäiviltä,
+  vyötärö-pituussuhteen keskiarvo vyötäröpäiviltä. Jos pituus ei ollut
+  tiedossa mittauspäivänä, arvoa ei lasketa jälkikäteen tulevalla pituudella.
+- Kehon mittaukset ovat salatun tietokannan päivämääräkohtaisia asetusrivejä.
+  Varmuuskopio sisältää ne. Vanhemmat varmuuskopiot ja Polar-datadumpit voi
+  tuoda edelleen; kehon mittaukset säilyvät. Varmuuskopiosta yhdistettäessä
+  saman päivän mukana olevat mittauskentät päivitetään, puuttuvat säilyvät.
+- Ei muutosta kalorikulutuksen erilliseen vertailupainoon, Polarin
+  korjauskertoimiin tai manuaaliseen V4-hakuun. V4-työkalu 1.2.0 säilyy
+  ennallaan. Päivitä vain pääsovelluksen kaikki 11 tiedostoa.
+- Lähteet: Duodecim https://www.terveyskirjasto.fi/dlk01001 ja NICE NG246
+  https://www.nice.org.uk/guidance/ng246/chapter/identifying-and-assessing-overweight-obesity-and-central-adiposity
 
 ## Uutta 2.9.0 – manuaalinen Polar V4 -haku
 

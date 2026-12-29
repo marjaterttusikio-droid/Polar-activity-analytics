@@ -80,10 +80,10 @@
     TENNIS:"Tennis",TABLE_TENNIS:"Pöytätennis",BADMINTON:"Sulkapallo",SQUASH:"Squash",GOLF:"Golf",DISC_GOLF:"Frisbeegolf",SOCCER:"Jalkapallo",FOOTBALL:"Jalkapallo",FUTSAL:"Futsal",FLOORBALL:"Salibandy",BASKETBALL:"Koripallo",VOLLEYBALL:"Lentopallo",BEACH_VOLLEYBALL:"Rantalentopallo",ICE_HOCKEY:"Jääkiekko",FINNISH_BASEBALL:"Pesäpallo",HANDBALL:"Käsipallo",
     ORIENTEERING:"Suunnistus",SKI_ORIENTEERING:"Hiihtosuunnistus",MOUNTAIN_BIKE_ORIENTEERING:"Pyöräsuunnistus",RIDING:"Ratsastus",KAYAKING:"Melonta",CANOEING:"Melonta",WATERSPORTS_KAYAKING:"Melonta",WATERSPORTS_CANOEING:"Melonta",SUP:"Suppailu",
     BOXING:"Nyrkkeily",JUDO:"Judo",KICKBOXING:"Potkunyrkkeily",CLIMBING:"Kiipeily",VERTICALSPORTS_WALLCLIMBING:"Sisäkiipeily",VERTICALSPORTS_OUTCLIMBING:"Ulkokiipeily",TRIATHLON:"Triathlon",DUATHLON:"Duathlon",MULTISPORT:"Monilaji",MULTI_SPORT:"Monilaji",
-    OTHER_INDOOR:"Muu sisäliikunta",OTHER_OUTDOOR:"Muu ulkoliikunta"
+    LES_MILLS_BODYCOMBAT:"LES MILLS BODYCOMBAT",LES_MILLS_BODYATTACK:"LES MILLS BODYATTACK",LES_MILLS_BODYBALANCE:"LES MILLS BODYBALANCE",LES_MILLS_BODYJAM:"LES MILLS BODYJAM",LES_MILLS_BODYPUMP:"LES MILLS BODYPUMP",LES_MILLS_BODYSTEP:"LES MILLS BODYSTEP",LES_MILLS_BARRE:"LES MILLS BARRE",LES_MILLS_CORE:"LES MILLS CORE",LES_MILLS_CXWORX:"LES MILLS CXWORX",LES_MILLS_GRIT_CARDIO:"LES MILLS GRIT Cardio",LES_MILLS_GRIT_ATHLETIC:"LES MILLS GRIT Athletic",LES_MILLS_GRIT_STRENGTH:"LES MILLS GRIT Strength",LES_MILLS_GRIT_PLYO:"LES MILLS GRIT Plyo",LES_MILLS_RPM:"LES MILLS RPM",LES_MILLS_SHBAM:"LES MILLS SH’BAM",LES_MILLS_SPRINT:"LES MILLS SPRINT",LES_MILLS_THE_TRIP:"LES MILLS THE TRIP",LES_MILLS_TONE:"LES MILLS TONE",LES_MILLS_BODYVIVE:"LES MILLS BODYVIVE",OTHER_INDOOR:"Muu sisäliikunta",OTHER_OUTDOOR:"Muu ulkoliikunta"
   };
   // Common Flow ID values, cross-referenced with published Flow catalog.
-  const SPORT_IDS={1:"RUNNING",2:"CYCLING",3:"WALKING",4:"JOGGING",5:"MOUNTAIN_BIKING",6:"SKIING",7:"DOWNHILL_SKIING",8:"ROWING",9:"NORDIC_WALKING",10:"SKATING",11:"HIKING",12:"TENNIS",13:"SQUASH",14:"BADMINTON",15:"STRENGTH_TRAINING",16:"OTHER_OUTDOOR",17:"TREADMILL_RUNNING",18:"INDOOR_CYCLING",19:"ROAD_RUNNING",20:"CIRCUIT_TRAINING",22:"SNOWBOARDING",23:"SWIMMING",24:"XC_SKIING_FREESTYLE",25:"XC_SKIING_CLASSIC",27:"TRAIL_RUNNING",28:"ICE_SKATING",29:"INLINE_SKATING",32:"GROUP_EXERCISE",33:"YOGA",34:"CROSSFIT",35:"GOLF",36:"TRACK_AND_FIELD_RUNNING",38:"ROAD_CYCLING",39:"SOCCER",41:"BASKETBALL",45:"VOLLEYBALL",46:"ICE_HOCKEY",47:"FOOTBALL",48:"HANDBALL",49:"BEACH_VOLLEYBALL",50:"FUTSAL",51:"FLOORBALL",52:"DANCING",54:"RIDING",55:"CROSS_TRAINER",57:"FUNCTIONAL_TRAINING",58:"BOOTCAMP",61:"AEROBICS",62:"AQUATICS",64:"BODY_AND_MIND",65:"PILATES",66:"STRETCHING",83:"OTHER_INDOOR",84:"ORIENTEERING",85:"SKI_ORIENTEERING",86:"MOUNTAIN_BIKE_ORIENTEERING",90:"DISC_GOLF",91:"TABLE_TENNIS",92:"ULTRA_RUNNING",94:"VERTICALSPORTS_WALLCLIMBING",95:"KAYAKING",96:"CANOEING",103:"POOL_SWIMMING",104:"FINNISH_BASEBALL",105:"OPEN_WATER_SWIMMING",109:"BOXING",110:"KICKBOXING",111:"MOBILITY_DYNAMIC",113:"BACKCOUNTRY_SKIING",114:"GYMNASTICS",115:"JUDO",116:"SNOWSHOE_TREKKING",117:"INDOOR_ROWING",118:"SPINNING",126:"CORE",127:"MOBILITY_STATIC"};
+  const SPORT_IDS={1:"RUNNING",2:"CYCLING",3:"WALKING",4:"JOGGING",5:"MOUNTAIN_BIKING",6:"SKIING",7:"DOWNHILL_SKIING",8:"ROWING",9:"NORDIC_WALKING",10:"SKATING",11:"HIKING",12:"TENNIS",13:"SQUASH",14:"BADMINTON",15:"STRENGTH_TRAINING",16:"OTHER_OUTDOOR",17:"TREADMILL_RUNNING",18:"INDOOR_CYCLING",19:"ROAD_RUNNING",20:"CIRCUIT_TRAINING",22:"SNOWBOARDING",23:"SWIMMING",24:"XC_SKIING_FREESTYLE",25:"XC_SKIING_CLASSIC",27:"TRAIL_RUNNING",28:"ICE_SKATING",29:"INLINE_SKATING",32:"GROUP_EXERCISE",33:"YOGA",34:"CROSSFIT",35:"GOLF",36:"TRACK_AND_FIELD_RUNNING",38:"ROAD_CYCLING",39:"SOCCER",41:"BASKETBALL",45:"VOLLEYBALL",46:"ICE_HOCKEY",47:"FOOTBALL",48:"HANDBALL",49:"BEACH_VOLLEYBALL",50:"FUTSAL",51:"FLOORBALL",52:"DANCING",54:"RIDING",55:"CROSS_TRAINER",57:"FUNCTIONAL_TRAINING",58:"BOOTCAMP",61:"AEROBICS",62:"AQUATICS",64:"BODY_AND_MIND",65:"PILATES",66:"STRETCHING",83:"OTHER_INDOOR",84:"ORIENTEERING",85:"SKI_ORIENTEERING",86:"MOUNTAIN_BIKE_ORIENTEERING",90:"DISC_GOLF",91:"TABLE_TENNIS",92:"ULTRA_RUNNING",94:"VERTICALSPORTS_WALLCLIMBING",95:"KAYAKING",96:"CANOEING",103:"POOL_SWIMMING",104:"FINNISH_BASEBALL",105:"OPEN_WATER_SWIMMING",109:"BOXING",110:"KICKBOXING",111:"MOBILITY_DYNAMIC",113:"BACKCOUNTRY_SKIING",114:"GYMNASTICS",115:"JUDO",116:"SNOWSHOE_TREKKING",117:"INDOOR_ROWING",118:"SPINNING",126:"CORE",127:"MOBILITY_STATIC",130:"LES_MILLS_BODYCOMBAT"};
   const UNKNOWN_SPORT="Tuntematon laji";
   const SPORT_FINNISH=new Map(Object.values(SPORT).map(x=>[x.toLocaleLowerCase("fi"),x]));
   function sportKey(x){
@@ -106,6 +106,55 @@
     const id=/^\d{1,8}$/.test(k)?String(Number(k)):null;
     const code=id!==null?Object.hasOwn(SPORT_IDS,id)?SPORT_IDS[id]:null:k;
     return code&&Object.hasOwn(SPORT,code)?SPORT[code]:null;
+  }
+  function numericSportId(v){
+    if(object(v))return numericSportId(v.id);
+    if(typeof v==="number"&&Number.isSafeInteger(v)&&v>=0)v=String(v);
+    return typeof v==="string"&&/^\d{1,20}$/.test(v)?v:null;
+  }
+  function sanitizeSportIds(ids){
+    if(!Array.isArray(ids)||ids.length>100||ids.some(x=>x!==null&&(typeof x!=="string"||!/^\d{1,20}$/.test(x))))return null;
+    return ids.some(Boolean)?[...new Set(ids)]:null;
+  }
+  function sportIdFrom(row){
+    if(!object(row))return null;
+    for(const k of ["sport","sportId","sport_id","detailedSportInfo","sportType"]){
+      const id=numericSportId(row[k]);if(id!==null)return id;
+    }
+    return null;
+  }
+  function sanitizeSportCatalog(value){
+    if(!Array.isArray(value)||value.length>2000)return [];
+    const result=new Map(),conflicts=new Set();
+    for(const e of value){
+      const id=typeof e?.id==="string"?numericSportId(e.id):null;
+      const name=typeof e?.name==="string"&&e.name.length<=160&&!/[\u0000-\u001f\u007f<>]/.test(e.name)?e.name.trim():null;
+      if(!id||!name||unknownSport(name)||conflicts.has(id))continue;
+      if(result.has(id)&&result.get(id)!==name){result.delete(id);conflicts.add(id);continue}
+      result.set(id,name);
+    }
+    return [...result].map(([id,name])=>({id,name})).sort((a,b)=>a.id.localeCompare(b.id));
+  }
+  function catalogSetting(settings){
+    const row=(Array.isArray(settings)?settings:[]).find(x=>x?.key==="polar-sport-catalog");
+    const entries=sanitizeSportCatalog(row?.entries),stamp=workoutStamp(row?.fetchedAt);
+    return entries.length&&stamp?{key:"polar-sport-catalog",entries,fetchedAt:stamp}:null;
+  }
+  function mergeCatalog(a,b){
+    if(!a)return b||null;if(!b)return a;
+    const newer=b.fetchedAt>=a.fetchedAt,items=new Map(a.entries.map(x=>[x.id,x]));
+    for(const e of b.entries)if(newer||!items.has(e.id))items.set(e.id,e);
+    return {key:"polar-sport-catalog",entries:[...items.values()].sort((x,y)=>x.id.localeCompare(y.id)),fetchedAt:newer?b.fetchedAt:a.fetchedAt};
+  }
+  function sportLabel(ids,catalog){
+    const names=new Map((catalog?.entries||[]).map(e=>[e.id,e.name]));
+    const sports=[...new Set((ids||[]).map(id=>sportName(id)||(names.has(id)?sportName(names.get(id))||names.get(id):UNKNOWN_SPORT)))];
+    return sports.length>1?"Monilaji ("+sports.join(" / ").slice(0,180)+")":sports[0]||UNKNOWN_SPORT;
+  }
+  function repairSport(row,catalog){
+    const ids=sanitizeSportIds(row.sportIds);if(!ids)return row;
+    const name=sportLabel(ids,catalog);
+    return improvesSport(row.sport,name)?{...row,sport:name}:row;
   }
   function sportFrom(row){
     if(!object(row))return null;
@@ -225,6 +274,7 @@
     const digest=await root.crypto.subtle.digest("SHA-256",new TextEncoder().encode("polar-flow-session:"+rawId));
     const id="polar-"+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
     const r={id,date:day,sport:sports.length===1?sports[0]:"Monilaji ("+sports.join(" / ").slice(0,180)+")",source:"import"};
+    const sportIds=sanitizeSportIds(o.exercises.map(x=>sportIdFrom(x)||(single?sportIdFrom(o):null)));if(sportIds)r.sportIds=sportIds;
     if(duration!==null)r.durationMin=duration;
     // Explicit meter-labelled distance only; do not assume legacy distance units.
     const meters=first(num(o.distanceMeters,10000000),num(single?.distanceMeters,10000000));
@@ -436,17 +486,19 @@
     return out;
   }
   function previewMerge(current,incoming){
-    const stats={newDays:0,newWorkouts:0,existingDays:0,existingWorkouts:0,conflicts:0,sportUpdated:0,hrUpdated:0,unmatchedWorkouts:0,filled:{steps:0,activeMinutes:0,totalCalories:0}};
+    const stats={newDays:0,newWorkouts:0,existingDays:0,existingWorkouts:0,conflicts:0,sportUpdated:0,sportIdsUpdated:0,hrUpdated:0,unmatchedWorkouts:0,filled:{steps:0,activeMinutes:0,totalCalories:0}};
     const daily=new Map(current.daily.map(x=>[x.date,x])),workouts=new Map(current.workouts.map(x=>[x.id,x]));
     if(!incoming.repairSportsOnly)for(const row of incoming.daily){const old=daily.get(row.date);stats[old?"existingDays":"newDays"]++;const merged=mergeDaily(old,row,stats);for(const k of Object.keys(stats.filled))if(merged[k]!==undefined&&merged[k]!==null&&(old?.[k]===undefined||old?.[k]===null))stats.filled[k]++;daily.set(row.date,merged)}
-    for(const row of incoming.workouts){
-      const old=workouts.get(row.id);
+    const catalog=catalogSetting(current.settings);
+    for(let row of incoming.workouts){
+      const old=workouts.get(row.id);row=repairSport(row,catalog);
       if(!old){if(incoming.repairSportsOnly){stats.unmatchedWorkouts++;continue;}stats.newWorkouts++;workouts.set(row.id,row);continue;}
       stats.existingWorkouts++;if(incoming.year&&!old.date?.startsWith(incoming.year+"-")){stats.conflicts++;continue}const out={...old};
       if(old.date===row.date&&improvesSport(old.sport,row.sport)){out.sport=row.sport;stats.sportUpdated++;}
       else if(!incoming.repairSportsOnly&&!unknownSport(row.sport)&&!unknownSport(old.sport)&&old.sport!==row.sport)stats.conflicts++;
       if(!incoming.repairSportsOnly)for(const k of ["durationMin","distanceKm","avgHr","maxHr"]){if(row[k]===undefined)continue;if(old[k]===undefined||old[k]===null)out[k]=row[k];else if(old[k]!==row[k])stats.conflicts++}
       if(old.date===row.date){
+        if(!sanitizeSportIds(old.sportIds)&&sanitizeSportIds(row.sportIds)){out.sportIds=row.sportIds;stats.sportIdsUpdated++;}
         let updated=false;
         for(const k of ["hrZones","hrHistogram","avgHr","maxHr"]){
           if(row[k]!==undefined&&(old[k]===undefined||old[k]===null)){out[k]=row[k];updated=true}
@@ -620,22 +672,27 @@
     const w=data.workoutData,stamp=workoutStamp(data.fetchedAt);
     if(!w||!stamp||!["ok","partial","failed"].includes(w.summaryStatus)||!Array.isArray(w.sessions)||w.sessions.length>1000||!Array.isArray(w.failedDays)||!Array.isArray(w.skippedDays)||!Number.isSafeInteger(w.invalid)||w.invalid<0||w.invalid>10000)throw Error("V4-harjoitusaineiston rakenne ei kelpaa.");
     const dates=new Set(requestedDates),seen=new Set(),rows=[];
+    const entries=w.sportCatalog?.status==="ok"?sanitizeSportCatalog(w.sportCatalog.entries):[];
+    const catalog=entries.length?{key:"polar-sport-catalog",entries,fetchedAt:stamp}:null;
     for(const s of w.sessions){
       if(!s||typeof s.id!=="string"||!/^polar-[a-f0-9]{64}$/.test(s.id)||!dates.has(s.date)||seen.has(s.id)||!Array.isArray(s.sportIds)||s.sportIds.length>100||s.sportIds.some(x=>x!==null&&(typeof x!=="string"||!/^\d{1,20}$/.test(x))))throw Error("V4-harjoitustunniste tai päivämäärä on virheellinen tai toistuva.");
       seen.add(s.id);
-      const sports=[...new Set(s.sportIds.map(x=>sportName(x)||UNKNOWN_SPORT))];
-      const out={id:s.id,date:s.date,source:"import",sport:sports.length>1?"Monilaji ("+sports.join(" / ").slice(0,180)+")":sports[0]||UNKNOWN_SPORT,v4WorkoutFetchedAt:stamp};
+      const ids=sanitizeSportIds(s.sportIds);
+      const out={id:s.id,date:s.date,source:"import",sport:sportLabel(ids,catalog),v4WorkoutFetchedAt:stamp};if(ids)out.sportIds=ids;
       for(const [k,max] of [["durationMin",5940],["distanceKm",10000],["avgHr",250],["maxHr",250]])if(num(s[k],max)!==null&&(!k.endsWith("Hr")||s[k]>=20))out[k]=s[k];
       const zones=sanitizeZones(s.hrZones);
       if(zones&&(out.durationMin===undefined||zones.reduce((n,z)=>n+z.seconds,0)<=out.durationMin*60+5))out.hrZones=zones;
       rows.push(out);
     }
     if(w.failedDays.length>31||w.skippedDays.length>31||w.failedDays.some(x=>!dates.has(x?.date))||w.skippedDays.some(x=>!dates.has(x)))throw Error("V4-harjoitusten hakujakso ei täsmää.");
-    return {rows,status:w.summaryStatus,error:typeof w.summaryError==="string"?w.summaryError.slice(0,160):"",failedDays:w.failedDays.map(x=>({date:x.date,error:typeof x.error==="string"?x.error.slice(0,160):"Tuntematon virhe"})),skippedDays:w.skippedDays,invalid:w.invalid};
+    return {rows,catalog,catalogStatus:w.sportCatalog?.status==="ok"&&catalog?"ok":w.sportCatalog?"failed":null,catalogError:typeof w.sportCatalog?.error==="string"?w.sportCatalog.error.slice(0,160):"",status:w.summaryStatus,error:typeof w.summaryError==="string"?w.summaryError.slice(0,160):"",failedDays:w.failedDays.map(x=>({date:x.date,error:typeof x.error==="string"?x.error.slice(0,160):"Tuntematon virhe"})),skippedDays:w.skippedDays,invalid:w.invalid};
   }
-  function mergeV4Training(current,rows){
+  function mergeV4Training(current,rows,catalogs=[]){
+    const oldCatalog=catalogSetting(current.settings),catalog=catalogs.reduce(mergeCatalog,oldCatalog);
+    const catalogChanged=JSON.stringify(catalog)!==JSON.stringify(oldCatalog);
     const original=new Map(current.workouts.map(w=>[w.id,w])),workouts=new Map(original),seen=new Set();
-    for(const row of rows){
+    for(let row of rows){
+      row=repairSport(row,catalog);
       const old=workouts.get(row.id),stamp=workoutStamp(row.v4WorkoutFetchedAt);
       if(!stamp)continue;
       if(!old){workouts.set(row.id,row);seen.add(row.id);continue;}
@@ -643,13 +700,15 @@
       if(oldStamp&&stamp<=oldStamp&&old.date!==row.date){seen.add(row.id);continue;}
       const next={...old};
       if(newer)next.date=row.date;
-      if(!unknownSport(row.sport)&&(newer||unknownSport(old.sport)))next.sport=row.sport;
+      const ids=sanitizeSportIds(row.sportIds);if(ids&&(newer||!sanitizeSportIds(old.sportIds)))next.sportIds=ids;
+      if(!unknownSport(row.sport)&&(improvesSport(old.sport,row.sport)||(newer&&!row.sport.includes(UNKNOWN_SPORT))))next.sport=row.sport;
       for(const k of ["durationMin","distanceKm","avgHr","maxHr","hrZones"]){
         if(row[k]!==undefined&&(newer||next[k]===undefined||next[k]===null))next[k]=row[k];
       }
       if(newer)next.v4WorkoutFetchedAt=stamp;
       workouts.set(row.id,next);seen.add(row.id);
     }
+    let repaired=0;for(const [id,row] of workouts){const fixed=repairSport(row,catalog);if(fixed!==row){workouts.set(id,fixed);if(!seen.has(id))repaired++;}}
     let added=0,changed=0,unchanged=0,refreshed=0;
     for(const id of seen){
       const a=original.get(id),b=workouts.get(id);
@@ -660,8 +719,9 @@
         if(JSON.stringify(aa)===JSON.stringify(bb)){unchanged++;refreshed++}else changed++;
       }
     }
-    return {data:{...current,workouts:[...workouts.values()]},added,changed,unchanged,refreshed,updated:added+changed+refreshed};
+    const settings=catalogChanged?current.settings.filter(x=>x.key!=="polar-sport-catalog").concat(catalog):current.settings;
+    return {data:{...current,workouts:[...workouts.values()],settings},added,changed,unchanged,refreshed,repaired,catalogChanged,updated:added+changed+refreshed+repaired+Number(catalogChanged)};
   }
-  const api={parseV4Training,mergeV4Training,workoutStamp,scan,diagnose,sanitizeHistogram,sanitizeZones,heartHistogram,polarZones,stepSeries,calibratedSamples,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
+  const api={sanitizeSportIds,catalogSetting,mergeCatalog,repairSport,parseV4Training,mergeV4Training,workoutStamp,scan,diagnose,sanitizeHistogram,sanitizeZones,heartHistogram,polarZones,stepSeries,calibratedSamples,inspectShape,workout,activity,activityRows,filenameDate,sportName,improvesSport,entries,readEntry,previewMerge,isoMinutes,classify,crc32};
   if(typeof module!=="undefined")module.exports=api;else root.PolarHistoryImport=api;
 })(typeof window!=="undefined"?window:globalThis);

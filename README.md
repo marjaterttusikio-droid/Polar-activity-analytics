@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.12.0
+# Polar Activity Analytics 2.12.1
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.12.0. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.12.1. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,13 +10,28 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 11 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.12.0.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.12.1.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.12.1 – Polarin lajiluettelo
+
+Päivitä pääsovellus ja V4-yhteystyökalu (1.3.2). V4 pyytää uuden sports:read
+-lukuoikeuden ja hakee Polarin yleisen lajiluettelon samalla manuaalisella
+haulla. Vain lajitunnisteet ja näyttönimet tuodaan, ei henkilökohtaisia
+lajiprofiileja. Suomenkielinen nimi on ensisijainen, englanti varalla.
+Vanhojen tunnistettujen lajien vakiintuneet nimet säilyvät. LES MILLS
+BODYCOMBAT (130) tunnistetaan myös aiemmasta V4-tiedostosta ilman uutta hakua.
+Muiden LES MILLS -lajien tekstinimet ovat tuettuja; numerotunnisteet saadaan
+Polarin lajiluettelosta. Luettelo tallennetaan salattuna ja tuntemattomat
+lajit korjaantuvat, jos alkuperäinen tunniste on tallessa. Jos vanhassa
+harjoituksessa ei ole tunnistetta, tuo sen sisältävä aiempi V4-JSON tai
+Polar-historiatiedosto uudelleen. Samalla harjoitustunnisteella oleva
+harjoitus päivittyy, eikä lisätä toista kappaletta. Vanhoja tiedostoja
+ei tarvitse poistaa. Lajiluettelon virhe ei estä muiden tietojen tuontia.
 
 ## Uutta 2.12.0 – harjoitusten manuaalinen V4-haku
 
-Päivitä pääsovelluksen jälkeen erillisen polar-v4-test-repon worker.mjs
-versioon 1.3.0. Käytä samaa yhteystyökalua ja 7/14/30 päivän valintaa.
+Tämä ominaisuus tuli alun perin V4-työkaluun 1.3.0 (käytä nyt 1.3.2). Käytä samaa yhteystyökalua ja 7/14/30 päivän valintaa.
 Polarin OAuth-kirjautuminen pyytää nyt myös training_sessions:read-oikeuden.
 Jos Polar ei myönnä oikeutta tai harjoitushaku antaa HTTP 403, tarkista
 AccessLink-sovelluksen V4-lukuoikeudet ja anna suostumus uudelleen.

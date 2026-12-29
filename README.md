@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.13.0
+# Polar Activity Analytics 2.13.1
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.13.0. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.13.1. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,10 +10,51 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.13.0.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.13.1.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
 
-## Uutta 2.13.0 – ravitsemustietojen suojattu testituonti
+## Uutta 2.13.1 – FatSecretin CSV-tuonti
+
+Tämä korvaa Android-yhteyssovelluksen suunnitelman. Ei APK:ta, Health Connect
+-lukuoikeuksia, FatSecret-API:a, uusia palvelimia eikä Cloudflare-muutoksia.
+Polar V4 1.3.3 säilyy toimivana; vanha salattu siirtomuoto on edelleen tuettu
+taaksepäin yhteensopivuutta varten.
+
+1. FatSecretin ruokapäiväkirjasta valitse vienti, ajanjakso ja yksityiskohtainen
+   raportti (Food Diary Report - Detailed Report), tiedostomuodoksi CSV.
+2. Tallenna tiedosto paikallisesti puhelimeen. CSV ei itsessään ole salattu.
+3. Polar Activity → Omat tiedot → Ravitsemustiedot – FatSecret.
+4. Valitse CSV (enintään 1 MiB) ja paina Tarkista ja tuo ravitsemustiedot.
+5. Tarkista päiväkohtaiset arvot ja vahvista salattu tallennus.
+   Erillistä siirtosalasanaa ei tarvita CSV-tiedostolle.
+6. Tuonnin jälkeen tiedoston voi poistaa paikallisesta kansiosta, jos haluaa.
+
+Luetaan Food Diary Reportin Report Details -osan päiväyhteenvedot.
+Saatavilla olevat kymmenen kenttää: kokonaisenergia, rasva, tyydyttynyt rasva,
+hiilihydraatit, kuitu, sokerit, proteiini, natrium, kolesteroli ja kalium.
+Ei lasketa aterioita tai ruokia yhteen uudelleen; päivä-, ateria- ja
+raporttisummat eivät monistu. Elintarvikkeiden nimet ja annoskoot eivät
+tallennu. Tyhjä arvo ei ole nolla. Täysin tyhjä tai kokonaan nollaksi
+merkitty päivä on epäselvä ja jätetään tallentamatta, jotta puuttuvat
+kirjaukset eivät korvaa historiaa. Kuluva päivä merkitään keskeneräiseksi.
+CSV:ssä ei ole varmennettua muodostamisaikaa, joten ennen muuttuneen
+päivän korvaamista käyttäjän pitää varmistaa, että tuodaan uusin raportti.
+Identtistä päivää ei tallenneta uudelleen, vanhat tuomatta jääneet päivät
+säilyvät. Uusi hyväksytty yhteenveto korvaa aiemman saman päivän arvot
+kokonaisuutena, puuttuvia kenttiä ei täytetä vanhoista arvoista.
+Keskeneräisyydestä ei voi päätellä, että aikaisemman päivämäärän raportti
+sisältää kaikki ruoka-annokset. Kattavuus on kirjattujen tietojen kattavuus.
+
+Testattu käyttäjän yhden päivän (29.12.2026) CSV:n rakenteella sekä
+keinotekoisilla monipäiväisillä tiedostoilla; ei vielä varmennettua
+FatSecretin todellista viikko- tai kuukausitiedostoa. Yksityiskohtaisen
+raportin suomenkielinen päivämäärämääritys on varmennettu.
+Aito pidempi raportti testataan, kun sellainen on saatavilla.
+Tuonnin jälkeen Omat tiedot -kohdassa näkyvä kattavuus ja salattu
+varmuuskopio sisältävät ravitsemustiedot. Ei vielä ravitsemuksen
+kuukausiyhteenvetoja, kuvaajia eikä energiataseanalytiikkaa.
+
+## Aiempi 2.13.0 – ravitsemustietojen suojattu testituonti (korvattu 2.13.1 CSV-tuonnilla)
 
 - Omat tiedot → Ravitsemustiedot – Health Connect (testituonti).
 - Android-yhteyssovellus (erillinen lähdekoodipaketti) lukee vain FatSecretin

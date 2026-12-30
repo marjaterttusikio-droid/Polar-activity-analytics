@@ -24,11 +24,12 @@ function toast(message){const el=document.getElementById("toast");el.textContent
 function dateLabel(date){return new Date(date+"T12:00:00").toLocaleDateString("fi-FI",{day:"numeric",month:"numeric"})}
 
 const R=window.PolarReports,V4=window.PolarV4,B=R.Body,N=window.PolarNutrition;
-let localBody=[],bodyRange="12",bodyYear=null,bodyRefs=true;
+let localBody=[],bodyRange="14",bodyYear=null,bodyRefs=true;
 let localDaily=[],localWorkouts=[],localCorrections=[],localHrLimits=null,localV4Weight=null,localV4Factor=V4.DEFAULT_FACTOR,reportPeriod="month",reportSelection={};
 let historyPeriod="year";
 let consumerView="dashboard",technicalMode=false,newSelections={month:null,year:null},trendSelection="12";
 let homeDay=null,dayGesture=null;
+let dashDay=null,nutritionTrendRange="14";
 let nutritionSelected=null,nutritionGesture=null,nutritionRefs=true;
 let workoutSport="",workoutYear="",workoutMonth="",workoutSelected=null,workoutGesture=null,workoutEditId=null;
 const $=id=>document.getElementById(id);
@@ -55,7 +56,7 @@ function render(){
   renderWorkouts(localWorkouts);
   setupReportDates();renderReport();
   renderHistory();
-  renderCoverage();renderV4Coverage();renderNutritionCoverage();renderFlowMonth();renderDashboard();refreshConsumer();
+  renderCoverage();renderV4Coverage();renderNutritionCoverage();renderFlowMonth();renderDashboard();renderGoalForm();refreshConsumer();
 }
 // Calendar navigation uses civil dates; DST and month/year boundaries do not skip days.
 function shiftDay(day,offset){
@@ -251,7 +252,7 @@ function switchTab(name){
   $("mainBackBar").hidden=name==="dashboard";
   $("technicalTabs").hidden=!technicalMode;
   const isReport=name==="reports-month"||name==="reports-year";
-  if(name==="data"&&session)renderCoverage();
+  if(name==="data"&&session){renderCoverage();renderGoalForm();}
   if(name==="history"&&session)renderHistory();
   if(isReport){
     reportPeriod=name==="reports-year"?"year":"month";
@@ -532,12 +533,14 @@ function clearImport(){
 }
 function clearRenderedData(){
   newSelections={month:null,year:null};trendSelection="12";consumerView="dashboard";technicalMode=false;
-  localBody=[];bodyRange="12";bodyYear=null;bodyRefs=true;
+  localBody=[];bodyRange="14";bodyYear=null;bodyRefs=true;
+  dashDay=null; nutritionTrendRange="14";$("nutritionTrendRange").value="14";
+  $("dashDayPicker").value="";$("dashDayPicker").max="";$("dashDayPicker").min="1900-01-01";$("dashDayContent").innerHTML="";$("nutritionTrendContent").innerHTML="";$("goalStatus").textContent="";for(const g of goalConfig)$(g.id).value="";
   resetWorkoutBrowser();$("workoutSportEditor").open=false;$("workoutSportEditor").hidden=true;$("workoutSportCustom").value="";$("workoutSportCustomRow").hidden=true;$("workoutSportSave").disabled=true;for(const id of ["workoutSportEdit","workoutSportFilter","workoutYearFilter","workoutMonthFilter","workoutJump","workoutBrowseContent"])$(id).innerHTML="";
   for(const id of ["workoutBrowseDate","workoutBrowseCount","workoutUnknownCount","workoutSportEditStatus"])$(id).textContent="";
   for(const id of ["bodyLatest","bodyHistory","bodyPreview","bodyTrendContent","bodyTrendYear"])$(id).innerHTML="";
   for(const id of ["bodyDate","bodyWeight","bodyWaist","bodyHeight"])$(id).value="";
-  $("bodyStatus").textContent="";$("dashBodyNote").textContent="";$("bodyTrendRange").value="12";$("bodyRefs").checked=true;$("bodyTrendYearRow").hidden=true;
+  $("bodyStatus").textContent="";$("dashBodyNote").textContent="";$("bodyTrendRange").value="14";$("bodyRefs").checked=true;$("bodyTrendYearRow").hidden=true;
   for(const id of ["summaryMonthContent","summaryYearContent","trendContent","summaryMonth","summaryYear"])$(id).innerHTML="";
   for(const id of ["dashMonthLabel","dashGoal","dashSteps"])$(id).textContent="";
   $("trendRange").value="12";
@@ -692,7 +695,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.14.0: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.0: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -702,7 +705,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.14.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 function clearNutritionImport(){
@@ -818,6 +821,7 @@ function safeImported(data){
   const k=V4.factor((Array.isArray(data.settings)?data.settings:[]).find(x=>x?.key==="v4-calorie-factor")?.factor);if(k!==null)settings.push({key:"v4-calorie-factor",factor:k});
   settings.push(...B.records(data.settings),...N.records(data.settings));
   const catalog=P.catalogSetting(data.settings);if(catalog)settings.push(catalog);
+  const goals=storedGoals(data.settings);if(goals)settings.push(goals);
   return {daily,workouts,settings};
 }
 function mergeImported(current,incoming){
@@ -1120,6 +1124,7 @@ function consumerSummary(period,key){
   return {...r,key,data,ongoing:r.end===R.localToday()};
 }
 function renderDashboard(){
+  renderDashboardDay();
   const key=latestConsumerKey("month");
   $("dashMonthLabel").textContent=key?periodLabel(key)+(R.range("month",key).end===R.localToday()?" · kesken":""):"Ei vielä tallennettuja tietoja";
   const m=key?consumerSummary("month",key).data.metrics:null;
@@ -1233,12 +1238,13 @@ function trendChart(f,periods,stack=false){
   const hasValues=values.some(v=>v!==null);
   if(!hasValues&&!met&&!mean)return '<p class="muted">Ei mittaustietoja valitulla ajanjaksolla.</p>';
   const raw=values.map(v=>v===null||zones?v:f.key==="durationMin"?v/60:v);
-  const known=raw.filter(v=>v!==null),maxValue=zones?100:Math.max(f.key==="v4Goal"?125:1,...known);
+  const goal=(!zones&&["v4Goal","steps"].includes(f.key))?activeGoals()[f.key]:null;
+  const known=raw.filter(v=>v!==null),maxValue=zones?100:Math.max(f.key==="v4Goal"?125:1,...known,goal===null?0:goal);
   const scale=Math.pow(10,Math.floor(Math.log10(maxValue))),max=zones?100:f.key==="count"?Math.max(4,Math.ceil(maxValue/4)*4):Math.ceil(maxValue/scale*2)/2*scale;
   const W=Math.max(350,periods.length*48+70),H=198,L=57,RR=14,T=17,B=35,pw=W-L-RR,ph=H-T-B,dx=pw/periods.length,x=i=>L+dx*(i+.5),y=v=>T+ph*(1-v/max);
   const grid=[0,.25,.5,.75,1].map(t=>'<line x1="'+L+'" y1="'+y(max*t)+'" x2="'+(W-RR)+'" y2="'+y(max*t)+'" stroke="#e4eaf0"/><text x="'+(L-5)+'" y="'+(y(max*t)+4)+'" text-anchor="end">'+escapeHtml(display(max*t))+'</text>').join("");
   let shapes="",last=null;
-  if(f.key==="v4Goal")shapes='<line x1="'+L+'" x2="'+(W-RR)+'" y1="'+y(100)+'" y2="'+y(100)+'" stroke="#617586" stroke-dasharray="4 4"/><text x="'+(W-RR-3)+'" y="'+(y(100)-5)+'" text-anchor="end">100 % tavoite</text>';
+  if(goal!==null)shapes=goalLine(L,W-RR,y(goal));
   periods.forEach((p,i)=>{
     const v=raw[i];if(v===null){last=null;return;}
     const xx=x(i),m=p.metrics[f.key],incomplete=p.ongoing||(zones?(met?!R.v4Comparable(p.met.coverage):p.z.covered<p.z.expected||p.z.mixed): f.key==="v4Goal"?m.n<m.expected||m.partial>0:f.key==="steps"?m.coverageN<m.expected||m.estimated>0:f.key==="durationMin"?m.n<m.expected:mean?!R.v4Comparable(m):false),color=incomplete?"#ac6b16":"#007e70";
@@ -1256,17 +1262,17 @@ function trendChart(f,periods,stack=false){
   const labels=periods.map((p,i)=>'<text x="'+x(i)+'" y="'+(H-13)+'" text-anchor="middle">'+escapeHtml(p.key.length===4?p.key:p.key.slice(5)+"/"+p.key.slice(2,4))+'</text>').join("");
   const table='<details><summary>Näytä kaikki arvot</summary><table class="chart-table"><thead><tr><th>Ajanjakso</th>'+(zones?names.map((name,i)=>'<th>'+(met?name:i+1)+'</th>').join(""):'<th>Arvo</th>')+'</tr></thead><tbody>'+periods.map((p,i)=>'<tr><td>'+escapeHtml(historyLabel(p.key))+(p.ongoing?" (kesken)":"")+'</td>'+(zones?(stackData(p).percent?stackData(p).percent.map(v=>'<td>'+display(v,"%")+'</td>').join(""):'<td colspan="'+names.length+'">'+(met&&p.met.total===0?"Ei aktiivista aikaa":"—")+'</td>'):'<td>'+consumerFormat(f.key,values[i])+'</td>')+'</tr>').join("")+'</tbody></table>'+(zones||mean?'<p class="fineprint">'+periods.map(p=>escapeHtml(historyLabel(p.key)+": "+(met?metCoverage(p.met):mean?v4Note(p.metrics.v4MeanMet):zoneCoverage(p.z)))).join("<br>")+'</p>':"")+'</details>';
   if(!hasValues)return '<p class="muted">'+(met&&periods.some(p=>p.met.total===0)?"Ei aktiivista MET-aikaa valitulla ajanjaksolla.":"Ei MET-mittaustietoja valitulla ajanjaksolla.")+'</p>'+table;
-  return '<div class="consumer-chart-scroll"><svg class="consumer-chart" style="width:'+W+'px" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escapeHtml(f.name+" ("+f.unit+")")+'">'+grid+shapes+labels+'</svg></div>'+table;
+  return '<div class="consumer-chart-scroll"><svg class="consumer-chart" style="width:'+W+'px" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escapeHtml(f.name+" ("+f.unit+")")+'">'+grid+shapes+labels+'</svg></div>'+(goal!==null?goalLegend(f.key,goal):"")+table;
 }
 function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.14.0).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.0).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.14.0 · 7 mittaria + 4 kehon mittaria (11 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.0 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1502,7 +1508,7 @@ $("nutritionSwipeArea").addEventListener("touchend",e=>{
 function refreshConsumer(){
   if(consumerView==="summary-month")renderConsumerSummary("month");
   if(consumerView==="summary-year")renderConsumerSummary("year");
-  if(consumerView==="trends"){renderConsumerTrends();renderBodyTrends()}
+  if(consumerView==="trends"){renderConsumerTrends();renderBodyTrends();renderNutritionTrends()}
   if(consumerView==="body")renderBody();
   if(consumerView==="workout-browser")renderWorkoutBrowser();
   if(consumerView==="nutrition")renderNutritionBrowser();
@@ -1518,7 +1524,7 @@ const bodyKeys=["weight","waist","bmi","whtr"];
 function bodyDigits(k){return k==="whtr"?3:1}
 function bodyFmt(k,n){
   if(n==null||!Number.isFinite(n))return "—";
-  return n.toLocaleString("fi-FI",{minimumFractionDigits:bodyDigits(k),maximumFractionDigits:bodyDigits(k)})+(k==="weight"?" kg":k==="waist"||k==="height"?" cm":k==="bmi"?" kg/m²":"");
+  return n.toLocaleString("fi-FI",{minimumFractionDigits:bodyDigits(k),maximumFractionDigits:bodyDigits(k)})+(k==="weight"?" kg":k==="waist"||k==="height"?" cm":"");
 }
 function bodySource(k,m){
   if(!m)return "Ei mittausta";
@@ -1623,7 +1629,9 @@ function bodySummaryPanel(start,end){
 function bodyChart(k,points,start,end,refs){
   if(!points.length)return '<p class="muted">Ei mittauksia valitulla ajanjaksolla.</p>';
   const bands=k==="bmi"?B.bmiBands:k==="whtr"?B.whtrBands:[],show=refs&&bands.length>0;
+  const target=["weight","bmi"].includes(k)?activeGoals()[k]:null;
   let min=Math.min(...points.map(p=>p.value)),max=Math.max(...points.map(p=>p.value));
+  if(target!==null){min=Math.min(min,target);max=Math.max(max,target);}
   if(show){min=Math.min(min,k==="bmi"?18.5:.4);max=Math.max(max,k==="bmi"?40:.6)}
   const padding=Math.max((max-min)*.08,k==="whtr"?.005:k==="bmi"?.25:1);
   min=Math.max(0,min-padding);max+=padding;
@@ -1633,12 +1641,13 @@ function bodyChart(k,points,start,end,refs){
   let shapes="";
   if(show)for(const band of bands){const lo=Math.max(min,band.low),hi=Math.min(max,band.high);if(hi>lo)shapes+='<rect x="'+L+'" y="'+y(hi)+'" width="'+pw+'" height="'+(y(lo)-y(hi))+'" fill="'+band.color+'"/>';}
   for(let i=0;i<5;i++){const value=min+(max-min)*i/4;shapes+='<line x1="'+L+'" y1="'+y(value)+'" x2="'+(W-RR)+'" y2="'+y(value)+'" stroke="#8595a3" stroke-opacity=".35"/><text x="'+(L-4)+'" y="'+(y(value)+4)+'" text-anchor="end">'+value.toLocaleString("fi-FI",{maximumFractionDigits:k==="whtr"?3:1})+'</text>';}
+  if(target!==null)shapes+=goalLine(L,W-RR,y(target));
   if(points.length>1)shapes+='<polyline points="'+points.map(p=>x(p.date)+','+y(p.value)).join(" ")+'" fill="none" stroke="#007e70" stroke-width="2.2" stroke-dasharray="4 3"/>';
   for(const p of points){const tooltip=niceDate(p.date)+": "+bodyFmt(k,p.value)+(k==="bmi"||k==="whtr"?" · "+bodySource(k,p):"");shapes+='<circle cx="'+x(p.date)+'" cy="'+y(p.value)+'" r="3.3" fill="'+(p.actual?"#007e70":"#fff")+'" stroke="#007e70"><title>'+escapeHtml(tooltip)+'</title></circle>';}
   shapes+='<text x="'+L+'" y="'+(H-9)+'">'+escapeHtml(niceDate(start))+'</text><text x="'+(W-RR)+'" y="'+(H-9)+'" text-anchor="end">'+escapeHtml(niceDate(end))+'</text>';
   const legend=show?'<div class="consumer-chart-legend body-ref-legend">'+bands.map(c=>'<span><i class="summary-zone-dot" style="background:'+c.color+'"></i>'+escapeHtml(c.short+" · "+c.label)+'</span>').join("")+'</div>':"";
   const table='<details><summary>Näytä mittausarvot</summary><div class="coverage-scroll"><table class="chart-table"><thead><tr><th>Päivä</th><th>Arvo</th>'+(k==="bmi"||k==="whtr"?'<th>Laskennan lähtötiedot</th>':'')+'</tr></thead><tbody>'+points.map(p=>'<tr><td>'+niceDate(p.date)+'</td><td>'+bodyFmt(k,p.value)+'</td>'+(k==="bmi"||k==="whtr"?'<td>'+escapeHtml(bodySource(k,p))+'</td>':'')+'</tr>').join("")+'</tbody></table></div></details>';
-  return '<svg class="consumer-chart body-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escapeHtml(B.names[k]+" kehitys")+'">'+shapes+'</svg>'+legend+table;
+  return '<svg class="consumer-chart body-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escapeHtml(B.names[k]+" kehitys")+'">'+shapes+'</svg>'+(target!==null?goalLegend(k,target):'')+legend+table;
 }
 function renderBodyTrends(){
   $("bodyTrendRange").value=bodyRange;$("bodyRefs").checked=bodyRefs;$("bodyTrendYearRow").hidden=bodyRange!=="year";
@@ -1649,7 +1658,7 @@ function renderBodyTrends(){
   $("bodyTrendYear").innerHTML=years.map(v=>'<option value="'+v+'">'+v+'</option>').join("");$("bodyTrendYear").value=bodyYear;
   let start,end=today;
   if(bodyRange==="all")start=first;
-  else if(bodyRange==="30")start=shiftDay(today,-29);
+  else if(["14","30"].includes(bodyRange))start=shiftDay(today,1-Number(bodyRange));
   else if(bodyRange==="year"){start=bodyYear+"-01-01";end=bodyYear===currentYear?today:bodyYear+"-12-31"}
   else{let key=today.slice(0,7);for(let i=1;i<Number(bodyRange);i++)key=R.previousKey("month",key);start=key+"-01"}
   const all=B.at(localBody,end);
@@ -1661,6 +1670,136 @@ function renderBodyTrends(){
 $("bodyTrendRange").addEventListener("change",()=>{if(deadlineCheck()){bodyRange=$("bodyTrendRange").value;renderBodyTrends()}});
 $("bodyTrendYear").addEventListener("change",()=>{if(deadlineCheck()){bodyYear=$("bodyTrendYear").value;renderBodyTrends()}});
 $("bodyRefs").addEventListener("change",()=>{if(deadlineCheck()){bodyRefs=$("bodyRefs").checked;renderBodyTrends()}});
+
+// User-defined neutral reference values. Only explicit saves are persisted.
+const goalConfig=[
+  {key:"v4Goal",id:"goalActivity",value:150,min:0,max:100000,unit:"%"},
+  {key:"steps",id:"goalSteps",value:10000,min:0,max:1000000,unit:"askelta"},
+  {key:"energyKcal",id:"goalEnergy",value:2200,min:0,max:100000,unit:"kcal"},
+  {key:"proteinG",id:"goalProtein",value:130,min:0,max:10000,unit:"g"},
+  {key:"weight",id:"goalWeight",value:70,min:1,max:500,unit:"kg"},
+  {key:"bmi",id:"goalBmi",value:25,min:1,max:200,unit:""}
+];
+const goalKey="personal-goals";
+const goalDefault=()=>Object.fromEntries(goalConfig.map(g=>[g.key,g.value]));
+function goalValid(g,v){return typeof v==="number"&&Number.isFinite(v)&&v>=g.min&&v<=g.max;}
+function storedGoals(settings){
+  const row=(Array.isArray(settings)?settings:[]).find(x=>x?.key===goalKey);
+  if(!row||!goalConfig.every(g=>goalValid(g,row.values?.[g.key])))return null;
+  return {key:goalKey,values:Object.fromEntries(goalConfig.map(g=>[g.key,row.values[g.key]]))};
+}
+function activeGoals(){return storedGoals(session?.data?.settings)?.values||goalDefault();}
+function renderGoalForm(values=activeGoals()){
+  for(const g of goalConfig)$(g.id).value=String(values[g.key]);
+}
+function goalLine(left,right,y){
+  return '<line class="personal-goal-line" x1="'+left+'" x2="'+right+'" y1="'+y+'" y2="'+y+'" stroke="#b48136" stroke-width="1.8" stroke-dasharray="6 4"/>';
+}
+function goalLegend(key,value){
+  const unit=goalConfig.find(g=>g.key===key)?.unit||"";
+  return '<p class="personal-goal-legend"><span aria-hidden="true"></span>Oma tavoite: '+escapeHtml(display(value,unit))+'</p>';
+}
+$("goalReset").addEventListener("click",()=>{
+  if(!deadlineCheck()||mutationBusy)return;
+  renderGoalForm(goalDefault());$("goalStatus").textContent="Lähtöarvot palautettu lomakkeelle. Tallenna, jos haluat ottaa ne käyttöön.";
+});
+$("goalForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!deadlineCheck()||mutationBusy)return;
+  const values={};
+  for(const g of goalConfig){
+    const raw=String($(g.id).value).trim(),v=Number(raw);
+    if(!raw||!goalValid(g,v)){$("goalStatus").textContent="Tarkista kaikki tavoitearvot.";return;}
+    values[g.key]=v;
+  }
+  const current=session;mutationBusy=true;$("goalSave").disabled=true;
+  try{
+    const settings=current.data.settings.filter(r=>r.key!==goalKey).concat({key:goalKey,values});
+    if(await saveData({...current.data,settings},current))$("goalStatus").textContent="Tavoitteet tallennettu salattuna.";
+  }catch(err){if(session===current)$("goalStatus").textContent="Tallennus epäonnistui: "+(err?.message||"Virhe.");}
+  finally{mutationBusy=false;$("goalSave").disabled=false;}
+});
+
+// The dashboard always selects a single civil day. Previous height may be
+// used for BMI, but previous weight is not presented as a new measurement.
+function dashboardDayBounds(){
+  const today=R.localToday(),yesterday=shiftDay(today,-1),dates=[...localDaily.map(r=>r.date),...localBody.map(r=>r.key.slice(5)),...nutritionRows().map(r=>r.date)];
+  return {today,yesterday,first:dates.filter(d=>R.validDate(d)&&d>= "1900-01-01"&&d<=today).reduce((a,b)=>a<b?a:b,yesterday)};
+}
+function dashboardDayValues(day){
+  const daily=localDaily.find(r=>r.date===day),body=B.at(localBody,day),n=nutritionRows().find(r=>r.date===day);
+  const weight=body.weight?.date===day?body.weight.value:null;
+  return {goal:valid(daily?.v4Goal),goalEstimated:!!daily?.v4GoalEstimated,steps:valid(daily?.steps),stepsEstimated:R.estimatedStep(daily),
+    weight,bmi:weight!==null?body.bmi?.value??null:null,heightDate:body.height?.date,
+    energy:n?nutritionValue(n,"energyKcal"):null,protein:n?nutritionValue(n,"proteinG"):null,partial:!!n&&(n.partial===true||day===R.localToday())};
+}
+function renderDashboardDay(){
+  const {today,yesterday,first}=dashboardDayBounds();
+  const day=dashDay&&R.validDate(dashDay)&&dashDay>=first&&dashDay<=today?dashDay:yesterday;
+  dashDay=day;
+  const p=$("dashDayPicker");p.min=first;p.max=today;p.value=day;
+  $("dashDayPrev").disabled=day<=first;$("dashDayNext").disabled=day>=today;
+  const v=dashboardDayValues(day);
+  function group(title,items){
+    return '<h4 class="dash-day-group-title">'+title+'</h4><div class="dash-day-grid">'+items.map(([label,val,note])=>'<div class="nutrition-metric"><small>'+escapeHtml(label)+'</small><strong>'+escapeHtml(val)+'</strong>'+(note?'<small>'+escapeHtml(note)+'</small>':'')+'</div>').join("")+'</div>';
+  }
+  $("dashDayContent").innerHTML=
+    (day===today?'<p class="fineprint">Kuluva päivä – tiedot voivat vielä täydentyä.</p>':'')+
+    group("Aktiivisuus",[
+      ["Aktiivisuustavoite",v.goal===null?"—":whole(v.goal)+" %",v.goal!==null&&v.goalEstimated?"MET-arvio":""],
+      ["Askeleet",whole(v.steps),v.steps!==null&&v.stepsEstimated?"Arvio":""]])+
+    group("Kehon mittaukset",[
+      ["Paino",bodyFmt("weight",v.weight),""],
+      ["BMI",bodyFmt("bmi",v.bmi),v.bmi!==null&&v.heightDate!==day?"Pituus "+niceDate(v.heightDate):""]])+
+    group("Ravitsemus",[
+      ["Kirjattu energia",display(v.energy,"kcal"),v.partial&&v.energy!==null?"Kesken":""],
+      ["Proteiinit",display(v.protein,"g"),v.partial&&v.protein!==null?"Kesken":""]])+
+    '<p class="fineprint">— = ei tietoa valitulta päivältä.</p>';
+}
+function moveDashboardDay(delta){
+  if(!deadlineCheck()||consumerView!=="dashboard")return;
+  const {today,first}=dashboardDayBounds(),next=shiftDay(dashDay,delta);
+  if(next>=first&&next<=today){dashDay=next;renderDashboardDay();}
+}
+$("dashDayPrev").addEventListener("click",()=>moveDashboardDay(-1));
+$("dashDayNext").addEventListener("click",()=>moveDashboardDay(1));
+$("dashDayPicker").addEventListener("change",()=>{
+  if(!deadlineCheck()||consumerView!=="dashboard")return;
+  const {today,first}=dashboardDayBounds(),v=$("dashDayPicker").value;
+  if(R.validDate(v)&&v>=first&&v<=today)dashDay=v;
+  renderDashboardDay();
+});
+
+// Nutrition trends use daily observations only, never monthly totals or
+// fabricated zeros. Incomplete points are identified separately.
+function renderNutritionTrends(){
+  $("nutritionTrendRange").value=nutritionTrendRange;
+  const today=R.localToday(),count=Number(nutritionTrendRange),start=shiftDay(today,1-count);
+  const rows=new Map(nutritionRows().map(r=>[r.date,r])),dates=R.days(start,today);
+  const html=["energyKcal","proteinG"].map(key=>{
+    const unit=N.FIELDS[key],goal=activeGoals()[key];
+    const points=dates.map(date=>{const r=rows.get(date);return {date,value:r?nutritionValue(r,key):null,partial:!!r&&(r.partial===true||date===today)};});
+    const known=points.filter(p=>p.value!==null),last=known.at(-1),title=key==="energyKcal"?"Kirjattu energia":"Proteiinit";
+    const top='<article class="card"><h3>'+title+' – kehitys</h3>'+heroHtml(display(last?.value,unit),last?niceDate(last.date)+(last.partial?" · kesken":""):"Ei tietoa");
+    if(!known.length)return top+'<p class="muted">Ei ravitsemustietoja valitulla ajanjaksolla.</p>'+goalLegend(key,goal)+'</article>';
+    const W=Math.max(350,dates.length*23+70),H=198,L=57,RR=14,T=17,BB=35,pw=W-L-RR,ph=H-T-BB;
+    const max=Math.max(1,...known.map(p=>p.value),goal)*1.12,x=i=>L+pw*i/Math.max(1,dates.length-1),y=v=>T+ph*(1-v/max);
+    let shapes="";
+    for(const t of [0,.25,.5,.75,1])shapes+='<line x1="'+L+'" x2="'+(W-RR)+'" y1="'+y(max*t)+'" y2="'+y(max*t)+'" stroke="#e4eaf0"/><text x="'+(L-5)+'" y="'+(y(max*t)+4)+'" text-anchor="end">'+escapeHtml(display(max*t))+'</text>';
+    shapes+=goalLine(L,W-RR,y(goal));let previous=null;
+    points.forEach((p,i)=>{
+      if(p.value===null){previous=null;return;}
+      const xx=x(i),yy=y(p.value),color=p.partial?"#ac6b16":"#007e70";
+      if(previous)shapes+='<line x1="'+previous.x+'" y1="'+previous.y+'" x2="'+xx+'" y2="'+yy+'" stroke="'+(previous.partial||p.partial?"#ac6b16":"#007e70")+'" stroke-width="2.2"'+(previous.partial||p.partial?' stroke-dasharray="4 3"':'')+'/>';
+      shapes+='<circle cx="'+xx+'" cy="'+yy+'" r="3.5" fill="'+color+'"><title>'+escapeHtml(niceDate(p.date)+": "+display(p.value,unit)+(p.partial?" · Kesken":""))+'</title></circle>';
+      previous={x:xx,y:yy,partial:p.partial};
+    });
+    const tick=Math.max(1,Math.ceil(dates.length/8));
+    points.forEach((p,i)=>{if(i%tick===0&&i<dates.length-1||i===dates.length-1)shapes+='<text x="'+x(i)+'" y="'+(H-13)+'" text-anchor="'+(i===0?"start":i===dates.length-1?"end":"middle")+'">'+escapeHtml(dateLabel(p.date))+'</text>';});
+    return top+'<div class="consumer-chart-scroll"><svg class="consumer-chart" style="width:'+W+'px" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+title+' ('+unit+')">'+shapes+'</svg></div>'+goalLegend(key,goal)+'<details><summary>Näytä kaikki arvot</summary><table class="chart-table"><thead><tr><th>Päivä</th><th>Arvo</th></tr></thead><tbody>'+points.map(p=>'<tr><td>'+niceDate(p.date)+(p.partial?" · kesken":"")+'</td><td>'+display(p.value,unit)+'</td></tr>').join("")+'</tbody></table></details></article>';
+  }).join("");
+  $("nutritionTrendContent").innerHTML='<p class="fineprint">'+niceDate(start)+' – '+niceDate(today)+' · Oranssi = kesken. Aukko = ei tietoa. Päiväkirjasta ei päätellä ravitsemuksen riittävyyttä.</p>'+html;
+}
+$("nutritionTrendRange").addEventListener("change",()=>{if(deadlineCheck()){const v=$("nutritionTrendRange").value;if(["14","30","90"].includes(v))nutritionTrendRange=v;renderNutritionTrends();}});
 
 async function initSecurity(){
   try{

@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.14.0
+# Polar Activity Analytics 2.15.0
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.14.0. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.0. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,28 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.14.0.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.0.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.15.0 – päiväyhteenveto ja omat tavoitteet
+
+- Etusivun päiväyhteenveto: aktiivisuusprosentti, askeleet, paino, BMI,
+  kirjattu energia ja proteiinit. Oletus eilinen, päivävalitsin ja nuolet.
+  Vain kyseisen päivän painomittaus näytetään; BMI käyttää viimeisintä
+  siihen päivään mennessä mitattua pituutta. Puuttuva tieto = viiva.
+- BMI:n yksikkö poistettu näkyvistä kaikkialta. Laskenta säilyy ennallaan.
+- Kehon mittausten kuvaajien oletus viimeiset 14 vuorokautta.
+- Omat tiedot → Omat tavoitteet: muokattavat henkilökohtaiset vertailuarvot
+  150 %, 10 000 askelta, 2 200 kcal, 130 g, 70 kg ja BMI 25.
+  Ei ravitsemuksen riittävyysarvioita tai energiansaantiohjeita.
+  Tavoitteet tallentuvat salattuna ja sisältyvät salattuun varmuuskopioon.
+  Vanhempi varmuuskopio ilman tavoitteita ei poista nykyisiä.
+- Kuvaajissa omat tavoiteviivat: aktiivisuustavoite ja askelkeskiarvo,
+  paino, BMI, kirjattu energia ja proteiinit.
+- Päivätason ravitsemuskuvaajat (14, 30 tai 90 vuorokautta);
+  kesken tuotu päivä oranssilla, puuttuvat päivät aukkoina.
+- Ei uusia rajapintoja, automaattista hakua tai tietokantaskeeman muutosta.
+  V4 ja CSV-tuonti ennallaan.
 
 ## Uutta 2.14.0 – päiväkohtainen ravitsemusnäkymä
 

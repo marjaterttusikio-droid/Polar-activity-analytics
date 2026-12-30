@@ -314,3 +314,16 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .nutrition-guidance p{margin-bottom:0}
 #nutrition>.secondary-btn{width:100%;margin-bottom:12px}
 @media(max-width:350px){.nutrition-grid{grid-template-columns:1fr}}
+
+/* 2.15.0 day summary and personal reference lines */
+#dashDayPicker{width:100%;min-width:0;font:650 15px system-ui}
+#dailySummaryCard .workout-nav-center label{display:block;color:var(--muted);font-size:12px}
+.dash-day-group-title{margin:14px 0 7px;font-size:14px;color:#536879}
+.dash-day-grid,.goal-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.goal-form-grid{margin:12px 0}
+.goal-form-grid label{display:grid;gap:4px;align-content:start;min-width:0;font-size:13px;font-weight:650}
+.goal-form-grid input{width:100%;min-width:0}
+#goalSave,#goalReset{width:100%}
+.personal-goal-legend{display:flex;align-items:center;gap:7px;color:#76551f;font-size:12px;margin:6px 0 10px}
+.personal-goal-legend span{width:25px;border-top:2px dashed #b48136;flex:none}
+@media(max-width:350px){.goal-form-grid{grid-template-columns:1fr}}

@@ -9,7 +9,7 @@
   <meta name="description" content="Henkilökohtainen Polar-aktiivisuuden analyysisovellus.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=2.14.0">
+  <link rel="stylesheet" href="styles.css?v=2.15.0">
   <title>Polar Activity Analytics</title>
 </head>
 <body>
@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.14.0 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.15.0 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -52,6 +52,15 @@
 
     <section id="dashboard" class="panel active consumer">
       <div class="section-heading"><h2>Etusivu</h2></div>
+      <article class="card" id="dailySummaryCard">
+        <h3>Päiväyhteenveto</h3>
+        <div class="workout-browser-nav" role="group" aria-label="Valitse päivä">
+          <button type="button" class="workout-arrow" id="dashDayPrev" aria-label="Edellinen päivä">‹</button>
+          <div class="workout-nav-center"><label for="dashDayPicker">Päivä</label><input type="date" id="dashDayPicker" min="1900-01-01"></div>
+          <button type="button" class="workout-arrow" id="dashDayNext" aria-label="Seuraava päivä">›</button>
+        </div>
+        <div id="dashDayContent" aria-live="polite"></div>
+      </article>
       <button type="button" class="dashboard-link dashboard-tile dashboard-main" data-view="summary-month">
         <span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">▦</span><span class="dashboard-copy"><strong>Kuukausiyhteenveto</strong><small id="dashMonthLabel"></small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span>
         <span class="dashboard-metrics"><span><strong id="dashGoal">—</strong><small>Aktiivisuustavoite (arvio)</small></span><span><strong id="dashSteps">—</strong><small>Askelta / päivä</small></span></span>
@@ -84,11 +93,14 @@
       <div class="section-heading"><h2>Kehon mittausten kehitys</h2></div>
       <article class="card">
         <label for="bodyTrendRange">Kehon mittausten aikaväli</label>
-        <select id="bodyTrendRange"><option value="30">Viimeiset 30 päivää</option><option value="3">3 kuukautta</option><option value="6">6 kuukautta</option><option value="12" selected>12 kuukautta</option><option value="year">Valittu kalenterivuosi</option><option value="all">Koko mittaushistoria</option></select>
+        <select id="bodyTrendRange"><option value="14" selected>Viimeiset 14 vuorokautta</option><option value="30">Viimeiset 30 päivää</option><option value="3">3 kuukautta</option><option value="6">6 kuukautta</option><option value="12">12 kuukautta</option><option value="year">Valittu kalenterivuosi</option><option value="all">Koko mittaushistoria</option></select>
         <div id="bodyTrendYearRow" hidden><label for="bodyTrendYear">Vuosi</label><select id="bodyTrendYear"></select></div>
         <label class="compare-auto"><input type="checkbox" id="bodyRefs" checked> Näytä yleiset viitealueet</label>
       </article>
       <div id="bodyTrendContent" aria-live="polite"></div>
+      <div class="section-heading"><h2>Ravitsemuksen kehitys</h2></div>
+      <div class="consumer-picker"><label for="nutritionTrendRange">Ravitsemuksen aikaväli</label><select id="nutritionTrendRange"><option value="14" selected>Viimeiset 14 vuorokautta</option><option value="30">Viimeiset 30 vuorokautta</option><option value="90">Viimeiset 90 vuorokautta</option></select></div>
+      <div id="nutritionTrendContent" aria-live="polite"></div>
     </section>
 
     <section id="workout-browser" class="panel consumer">
@@ -268,6 +280,23 @@
 
     <section id="data" class="panel">
       <div class="section-heading"><div><h2>Omat tiedot</h2></div></div>
+      <article class="card">
+        <h3>Omat tavoitteet</h3>
+        <form id="goalForm">
+          <div class="goal-form-grid">
+            <label>Aktiivisuustavoite (%)<input id="goalActivity" type="number" step="any" min="0" max="100000" required inputmode="decimal"></label>
+            <label>Askeleet / päivä<input id="goalSteps" type="number" step="any" min="0" max="1000000" required inputmode="decimal"></label>
+            <label>Kirjattu energia (kcal / päivä)<input id="goalEnergy" type="number" step="any" min="0" max="100000" required inputmode="decimal"></label>
+            <label>Proteiinit (g / päivä)<input id="goalProtein" type="number" step="any" min="0" max="10000" required inputmode="decimal"></label>
+            <label>Paino (kg)<input id="goalWeight" type="number" step="any" min="1" max="500" required inputmode="decimal"></label>
+            <label>BMI<input id="goalBmi" type="number" step="any" min="1" max="200" required inputmode="decimal"></label>
+          </div>
+          <p class="fineprint">Omat vertailuarvot, eivät sovelluksen terveyssuosituksia. Muutokset näkyvät koko kuvaajassa. Paino ja BMI ovat erilliset asetukset.</p>
+          <button type="submit" class="primary-btn" id="goalSave">Tallenna tavoitteet</button>
+          <button type="button" class="secondary-btn" id="goalReset">Palauta lähtöarvot</button>
+          <p id="goalStatus" class="fineprint" role="status"></p>
+        </form>
+      </article>
       <article class="card storage-card"><div class="storage-icon">▣</div><div><strong>Tallennus tässä puhelimessa</strong><p class="muted">Tietosi säilyvät salattuina tässä selaimessa.</p><span id="dbStatus" class="chip green">Paikallinen tietokanta alustetaan…</span><p class="fineprint">Automaattinen lukitus 15 minuutissa.</p><button id="lockDataBtn" class="text-btn">Lukitse nyt</button></div></article>
       <article class="card">
         <h3>Polar V4 – manuaalinen tiedonhaku</h3>
@@ -386,14 +415,14 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.14.0 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.15.0 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="reports.js?v=2.14.0"></script>
-  <script src="vault.js?v=2.14.0"></script>
-  <script src="polar-import.js?v=2.14.0"></script>
-  <script src="v4.js?v=2.14.0"></script>
-  <script src="nutrition.js?v=2.14.0"></script>
-  <script src="app.js?v=2.14.0"></script>
+  <script src="reports.js?v=2.15.0"></script>
+  <script src="vault.js?v=2.15.0"></script>
+  <script src="polar-import.js?v=2.15.0"></script>
+  <script src="v4.js?v=2.15.0"></script>
+  <script src="nutrition.js?v=2.15.0"></script>
+  <script src="app.js?v=2.15.0"></script>
 </body>
 </html>

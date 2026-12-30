@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.15.1
+# Polar Activity Analytics 2.15.2
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.1. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.2. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,20 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.1.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.2.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.15.2 – viimeisin paino ja BMI päiväyhteenvedossa
+
+- Päiväyhteenveto näyttää viimeisimmän painon valittuna päivänä tai
+  aiemmin, ja ilmoittaa mittauspäivän, jos se eroaa valitusta päivästä.
+- BMI lasketaan viimeisimmästä painosta ja pituudesta valittuun
+  päivään mennessä. Painon ja pituuden päivät näkyvät tarvittaessa.
+  Tulevien päivien tietoja ei käytetä.
+- Värit vastaavat edelleen BMI:n viiteluokkaa. Puuttuva mittaustieto
+  näkyy viivana. Aiemman painon näyttäminen ei luo uutta mittausta.
+- Aktiivisuus- ja ravitsemustiedot koskevat edelleen valittua päivää.
+  Kehityskuvaajat, tuonti ja tietokanta säilyvät ennallaan.
 
 ## Uutta 2.15.1 – päiväyhteenvedon värit
 

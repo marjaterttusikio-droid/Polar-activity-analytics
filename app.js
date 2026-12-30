@@ -695,7 +695,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.1: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.2: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -705,7 +705,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.1: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.2: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 function clearNutritionImport(){
@@ -1268,11 +1268,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.1).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.2).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.1 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.2 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1719,17 +1719,17 @@ $("goalForm").addEventListener("submit",async e=>{
   finally{mutationBusy=false;$("goalSave").disabled=false;}
 });
 
-// The dashboard always selects a single civil day. Previous height may be
-// used for BMI, but previous weight is not presented as a new measurement.
+// Activity and nutrition refer to the selected day. Body measures use
+// the latest observations on or before that day and show their source dates.
 function dashboardDayBounds(){
   const today=R.localToday(),yesterday=shiftDay(today,-1),dates=[...localDaily.map(r=>r.date),...localBody.map(r=>r.key.slice(5)),...nutritionRows().map(r=>r.date)];
   return {today,yesterday,first:dates.filter(d=>R.validDate(d)&&d>= "1900-01-01"&&d<=today).reduce((a,b)=>a<b?a:b,yesterday)};
 }
 function dashboardDayValues(day){
   const daily=localDaily.find(r=>r.date===day),body=B.at(localBody,day),n=nutritionRows().find(r=>r.date===day);
-  const weight=body.weight?.date===day?body.weight.value:null;
+  const weight=body.weight?.value??null;
   return {goal:valid(daily?.v4Goal),goalEstimated:!!daily?.v4GoalEstimated,steps:valid(daily?.steps),stepsEstimated:R.estimatedStep(daily),
-    weight,bmi:weight!==null?body.bmi?.value??null:null,heightDate:body.height?.date,
+    weight,weightDate:body.weight?.date,bmi:body.bmi?.value??null,heightDate:body.height?.date,
     energy:n?nutritionValue(n,"energyKcal"):null,protein:n?nutritionValue(n,"proteinG"):null,partial:!!n&&(n.partial===true||day===R.localToday())};
 }
 // Day-summary colors are a comparison with the saved personal reference,
@@ -1749,6 +1749,11 @@ function renderDashboardDay(){
   const p=$("dashDayPicker");p.min=first;p.max=today;p.value=day;
   $("dashDayPrev").disabled=day<=first;$("dashDayNext").disabled=day>=today;
   const v=dashboardDayValues(day),goals=activeGoals(),colors=dashboardDayColors(v,goals);
+  const weightNote=v.weight!==null&&v.weightDate!==day?"Mitattu "+niceDate(v.weightDate):"";
+  const bmiNote=v.bmi===null?"":[
+    v.weightDate!==day?"Paino mitattu "+niceDate(v.weightDate):"",
+    v.heightDate!==v.weightDate?"Pituus "+niceDate(v.heightDate):""
+  ].filter(Boolean).join(" · ");
   function group(title,items){
     return '<h4 class="dash-day-group-title">'+title+'</h4><div class="dash-day-grid">'+items.map(([key,label,val,note])=>{
       const color=colors[key],unit=goalConfig.find(g=>g.key===key)?.unit||"";
@@ -1762,12 +1767,12 @@ function renderDashboardDay(){
       ["v4Goal","Aktiivisuustavoite",v.goal===null?"—":whole(v.goal)+" %",v.goal!==null&&v.goalEstimated?"MET-arvio":""],
       ["steps","Askeleet",whole(v.steps),v.steps!==null&&v.stepsEstimated?"Arvio":""]])+
     group("Kehon mittaukset",[
-      ["weight","Paino",bodyFmt("weight",v.weight),""],
-      ["bmi","BMI",bodyFmt("bmi",v.bmi),v.bmi!==null&&v.heightDate!==day?"Pituus "+niceDate(v.heightDate):""]])+
+      ["weight","Paino",bodyFmt("weight",v.weight),weightNote],
+      ["bmi","BMI",bodyFmt("bmi",v.bmi),bmiNote]])+
     group("Ravitsemus",[
       ["energyKcal","Kirjattu energia",display(v.energy,"kcal"),v.partial&&v.energy!==null?"Kesken":""],
       ["proteinG","Proteiinit",display(v.protein,"g"),v.partial&&v.protein!==null?"Kesken":""]])+
-    '<p class="fineprint">— = ei tietoa valitulta päivältä.</p>';
+    '<p class="fineprint">— = ei tietoa. Paino ja BMI voivat perustua aiempaan mittaukseen.</p>';
 }
 function moveDashboardDay(delta){
   if(!deadlineCheck()||consumerView!=="dashboard")return;

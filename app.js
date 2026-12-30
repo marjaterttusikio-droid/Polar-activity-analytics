@@ -695,7 +695,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.0: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.1: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -705,7 +705,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.1: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 function clearNutritionImport(){
@@ -1268,11 +1268,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.0).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.1).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.0 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.1 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1732,27 +1732,41 @@ function dashboardDayValues(day){
     weight,bmi:weight!==null?body.bmi?.value??null:null,heightDate:body.height?.date,
     energy:n?nutritionValue(n,"energyKcal"):null,protein:n?nutritionValue(n,"proteinG"):null,partial:!!n&&(n.partial===true||day===R.localToday())};
 }
+// Day-summary colors are a comparison with the saved personal reference,
+// not an assessment of nutritional adequacy. Never color incomplete energy data.
+function dashboardDayColors(v,goals=activeGoals()){
+  const green="#d8efdf",achieved=(value,target)=>Number.isFinite(value)&&value>=target?green:null;
+  const bmiColor=B.classification("bmi",v.bmi)?.color||null;
+  return {v4Goal:achieved(v.goal,goals.v4Goal),steps:achieved(v.steps,goals.steps),
+    weight:bmiColor,bmi:bmiColor,
+    energyKcal:!v.partial&&Number.isFinite(v.energy)&&v.energy>0&&v.energy<goals.energyKcal?green:null,
+    proteinG:achieved(v.protein,goals.proteinG)};
+}
 function renderDashboardDay(){
   const {today,yesterday,first}=dashboardDayBounds();
   const day=dashDay&&R.validDate(dashDay)&&dashDay>=first&&dashDay<=today?dashDay:yesterday;
   dashDay=day;
   const p=$("dashDayPicker");p.min=first;p.max=today;p.value=day;
   $("dashDayPrev").disabled=day<=first;$("dashDayNext").disabled=day>=today;
-  const v=dashboardDayValues(day);
+  const v=dashboardDayValues(day),goals=activeGoals(),colors=dashboardDayColors(v,goals);
   function group(title,items){
-    return '<h4 class="dash-day-group-title">'+title+'</h4><div class="dash-day-grid">'+items.map(([label,val,note])=>'<div class="nutrition-metric"><small>'+escapeHtml(label)+'</small><strong>'+escapeHtml(val)+'</strong>'+(note?'<small>'+escapeHtml(note)+'</small>':'')+'</div>').join("")+'</div>';
+    return '<h4 class="dash-day-group-title">'+title+'</h4><div class="dash-day-grid">'+items.map(([key,label,val,note])=>{
+      const color=colors[key],unit=goalConfig.find(g=>g.key===key)?.unit||"";
+      const target="Tavoite "+display(goals[key],unit);
+      return '<div class="nutrition-metric dash-day-metric" data-metric="'+key+'"'+(color?' style="background-color:'+color+'"':'')+'><small>'+escapeHtml(label)+'</small><strong>'+escapeHtml(val)+'</strong><small class="dash-day-target">'+escapeHtml(target)+'</small>'+(note?'<small>'+escapeHtml(note)+'</small>':'')+'</div>';
+    }).join("")+'</div>';
   }
   $("dashDayContent").innerHTML=
     (day===today?'<p class="fineprint">Kuluva päivä – tiedot voivat vielä täydentyä.</p>':'')+
     group("Aktiivisuus",[
-      ["Aktiivisuustavoite",v.goal===null?"—":whole(v.goal)+" %",v.goal!==null&&v.goalEstimated?"MET-arvio":""],
-      ["Askeleet",whole(v.steps),v.steps!==null&&v.stepsEstimated?"Arvio":""]])+
+      ["v4Goal","Aktiivisuustavoite",v.goal===null?"—":whole(v.goal)+" %",v.goal!==null&&v.goalEstimated?"MET-arvio":""],
+      ["steps","Askeleet",whole(v.steps),v.steps!==null&&v.stepsEstimated?"Arvio":""]])+
     group("Kehon mittaukset",[
-      ["Paino",bodyFmt("weight",v.weight),""],
-      ["BMI",bodyFmt("bmi",v.bmi),v.bmi!==null&&v.heightDate!==day?"Pituus "+niceDate(v.heightDate):""]])+
+      ["weight","Paino",bodyFmt("weight",v.weight),""],
+      ["bmi","BMI",bodyFmt("bmi",v.bmi),v.bmi!==null&&v.heightDate!==day?"Pituus "+niceDate(v.heightDate):""]])+
     group("Ravitsemus",[
-      ["Kirjattu energia",display(v.energy,"kcal"),v.partial&&v.energy!==null?"Kesken":""],
-      ["Proteiinit",display(v.protein,"g"),v.partial&&v.protein!==null?"Kesken":""]])+
+      ["energyKcal","Kirjattu energia",display(v.energy,"kcal"),v.partial&&v.energy!==null?"Kesken":""],
+      ["proteinG","Proteiinit",display(v.protein,"g"),v.partial&&v.protein!==null?"Kesken":""]])+
     '<p class="fineprint">— = ei tietoa valitulta päivältä.</p>';
 }
 function moveDashboardDay(delta){

@@ -327,3 +327,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .personal-goal-legend{display:flex;align-items:center;gap:7px;color:#76551f;font-size:12px;margin:6px 0 10px}
 .personal-goal-legend span{width:25px;border-top:2px dashed #b48136;flex:none}
 @media(max-width:350px){.goal-form-grid{grid-template-columns:1fr}}
+
+/* 2.15.1: compact dashboard tiles; chart colors are reused from the BMI bands. */
+.dash-day-metric{background:#eff4f7}
+.dash-day-metric .dash-day-target{font-size:12px;line-height:1.35;color:#465b6b}

@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.15.0
+# Polar Activity Analytics 2.15.1
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.0. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.1. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,22 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.0.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.1.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.15.1 – päiväyhteenvedon värit
+
+- Päivän aktiivisuustavoite, askeleet ja proteiinit saavat vaaleanvihreän
+  taustan, kun käyttäjän oma tavoite saavutetaan tai ylitetään.
+- Kirjatun energian vertailuväri on vaaleanvihreä, kun päättyneen,
+  ei-keskeneräisen päivän positiivinen kirjattu energiamäärä alittaa
+  oman vertailuarvon. Nolla, puuttuva ja keskeneräinen päivä ovat
+  neutraaleja; ei ravitsemuksen riittävyysarviota.
+- Painon ja BMI:n taustaväri on sama, suoraan BMI-kuvaajan viiteluokasta
+  pyöristämättömän BMI-arvon perusteella.
+  Jos BMI:tä ei voi laskea, molempien tausta on neutraali.
+- Kussakin laatikossa näkyy oma tavoite. Tallennetut tavoitemuutokset
+  päivittävät vertailun. Tietokanta, tiedontuonti ja kuvaajat ennallaan.
 
 ## Uutta 2.15.0 – päiväyhteenveto ja omat tavoitteet
 

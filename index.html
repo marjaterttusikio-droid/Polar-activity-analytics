@@ -9,7 +9,7 @@
   <meta name="description" content="Henkilökohtainen Polar-aktiivisuuden analyysisovellus.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=2.15.2">
+  <link rel="stylesheet" href="styles.css?v=2.15.3">
   <title>Polar Activity Analytics</title>
 </head>
 <body>
@@ -31,7 +31,7 @@
       <p id="passwordWarning" class="fineprint" hidden>Älä jaa salasanaa. Unohtunutta salasanaa ei voi palauttaa. Salasana tarvitaan myös tällä salasanalla tehtyjen varmuuskopioiden avaamiseen.</p>
       <button id="resetVaultBtn" class="text-btn" hidden>Unohditko salasanan? Poista lukittu tietokanta</button>
     </article>
-    <p class="fineprint">Versio 2.15.2 · Ei Polar-tuote</p>
+    <p class="fineprint">Versio 2.15.3 · Ei Polar-tuote</p>
   </section>
   <div id="appShell" hidden inert>
   <header class="topbar">
@@ -59,7 +59,8 @@
           <div class="workout-nav-center"><label for="dashDayPicker">Päivä</label><input type="date" id="dashDayPicker" min="1900-01-01"></div>
           <button type="button" class="workout-arrow" id="dashDayNext" aria-label="Seuraava päivä">›</button>
         </div>
-        <div id="dashDayContent" aria-live="polite"></div>
+        <p class="fineprint workout-swipe-note">Pyyhkäise oikealle: vanhempi · vasemmalle: uudempi</p>
+        <div id="dashDayContent" class="chronological-swipe" tabindex="0" aria-label="Päiväyhteenveto. Selaa pyyhkäisemällä tai nuolinäppäimillä." aria-live="polite"></div>
       </article>
       <button type="button" class="dashboard-link dashboard-tile dashboard-main" data-view="summary-month">
         <span class="dashboard-row"><span class="dashboard-icon" aria-hidden="true">▦</span><span class="dashboard-copy"><strong>Kuukausiyhteenveto</strong><small id="dashMonthLabel"></small></span><span class="dashboard-arrow" aria-hidden="true">›</span></span>
@@ -77,13 +78,23 @@
     </section>
     <section id="summary-month" class="panel consumer">
       <div class="section-heading"><h2>Kuukausiyhteenveto</h2></div>
-      <div class="consumer-picker"><label for="summaryMonth">Kuukausi</label><select id="summaryMonth"></select></div>
-      <div id="summaryMonthContent" aria-live="polite"></div>
+      <div class="workout-browser-nav consumer-picker" role="group" aria-label="Valitse kuukausi">
+        <button type="button" class="workout-arrow" id="summaryMonthOlder" aria-label="Edellinen kuukausi">‹</button>
+        <div class="workout-nav-center"><label for="summaryMonth">Kuukausi</label><select id="summaryMonth"></select></div>
+        <button type="button" class="workout-arrow" id="summaryMonthNewer" aria-label="Seuraava kuukausi">›</button>
+      </div>
+      <p class="fineprint workout-swipe-note">Pyyhkäise oikealle: vanhempi · vasemmalle: uudempi</p>
+      <div id="summaryMonthContent" class="chronological-swipe" tabindex="0" aria-label="Kuukausiyhteenveto. Selaa pyyhkäisemällä tai nuolinäppäimillä." aria-live="polite"></div>
     </section>
     <section id="summary-year" class="panel consumer">
       <div class="section-heading"><h2>Vuosiyhteenveto</h2></div>
-      <div class="consumer-picker"><label for="summaryYear">Vuosi</label><select id="summaryYear"></select></div>
-      <div id="summaryYearContent" aria-live="polite"></div>
+      <div class="workout-browser-nav consumer-picker" role="group" aria-label="Valitse vuosi">
+        <button type="button" class="workout-arrow" id="summaryYearOlder" aria-label="Edellinen vuosi">‹</button>
+        <div class="workout-nav-center"><label for="summaryYear">Vuosi</label><select id="summaryYear"></select></div>
+        <button type="button" class="workout-arrow" id="summaryYearNewer" aria-label="Seuraava vuosi">›</button>
+      </div>
+      <p class="fineprint workout-swipe-note">Pyyhkäise oikealle: vanhempi · vasemmalle: uudempi</p>
+      <div id="summaryYearContent" class="chronological-swipe" tabindex="0" aria-label="Vuosiyhteenveto. Selaa pyyhkäisemällä tai nuolinäppäimillä." aria-live="polite"></div>
     </section>
     <section id="trends" class="panel consumer">
       <div class="section-heading"><h2>Kehityskuvaajat</h2></div>
@@ -118,11 +129,11 @@
         <button type="button" id="workoutRepairSports" class="secondary-btn">Tunnista tallennetut lajit</button>
       </article>
       <div class="workout-browser-nav" role="group" aria-label="Selaa harjoituksia">
-        <button type="button" id="workoutNewer" class="workout-arrow" aria-label="Uudempi harjoitus">‹</button>
+        <button type="button" id="workoutOlder" class="workout-arrow" aria-label="Vanhempi harjoitus">‹</button>
         <div class="workout-nav-center" aria-live="polite"><strong id="workoutBrowseDate"></strong><small id="workoutBrowseCount"></small></div>
-        <button type="button" id="workoutOlder" class="workout-arrow" aria-label="Vanhempi harjoitus">›</button>
+        <button type="button" id="workoutNewer" class="workout-arrow" aria-label="Uudempi harjoitus">›</button>
       </div>
-      <p class="fineprint workout-swipe-note">Pyyhkäise vasemmalle: vanhempi · oikealle: uudempi</p>
+      <p class="fineprint workout-swipe-note">Pyyhkäise oikealle: vanhempi · vasemmalle: uudempi</p>
       <article id="workoutSwipeArea" class="card workout-swipe-card" tabindex="0" aria-label="Harjoituksen tiedot. Selaa pyyhkäisemällä tai nuolinäppäimillä.">
         <div id="workoutBrowseContent" aria-live="polite"></div>
       </article>
@@ -147,11 +158,11 @@
     <section id="nutrition" class="panel consumer">
       <div class="section-heading"><h2>Ravitsemus</h2></div>
       <div class="workout-browser-nav" role="group" aria-label="Selaa ravitsemuspäiviä">
-        <button type="button" id="nutritionNewer" class="workout-arrow" aria-label="Uudempi päivä">‹</button>
+        <button type="button" id="nutritionOlder" class="workout-arrow" aria-label="Vanhempi päivä">‹</button>
         <div class="workout-nav-center" aria-live="polite"><strong id="nutritionBrowseDate"></strong><small id="nutritionBrowseCount"></small></div>
-        <button type="button" id="nutritionOlder" class="workout-arrow" aria-label="Vanhempi päivä">›</button>
+        <button type="button" id="nutritionNewer" class="workout-arrow" aria-label="Uudempi päivä">›</button>
       </div>
-      <p class="fineprint workout-swipe-note">Pyyhkäise vasemmalle: vanhempi · oikealle: uudempi</p>
+      <p class="fineprint workout-swipe-note">Pyyhkäise oikealle: vanhempi · vasemmalle: uudempi</p>
       <article class="card consumer-picker workout-jump">
         <label for="nutritionJump">Siirry tallennettuun päivään</label>
         <select id="nutritionJump"></select>
@@ -166,11 +177,15 @@
     <section id="body" class="panel consumer">
       <div class="section-heading"><h2>Kehon mittaukset</h2></div>
       <article class="card" id="bodyLatest"></article>
-      <article class="card">
+      <article class="card chronological-swipe" id="bodySwipeArea" tabindex="0" aria-label="Mittauspäivän tiedot. Selaa tallennettuja päiviä pyyhkäisemällä tai nuolinäppäimillä.">
         <h3>Uusi tai muokattava mittaus</h3>
         <form id="bodyForm">
-          <label for="bodyDate">Mittauspäivä</label>
-          <input type="date" id="bodyDate" required min="1900-01-01">
+          <div class="workout-browser-nav" role="group" aria-label="Selaa tallennettuja mittauspäiviä">
+            <button type="button" class="workout-arrow" id="bodyOlder" aria-label="Vanhempi mittauspäivä">‹</button>
+            <div class="workout-nav-center"><label for="bodyDate">Mittauspäivä</label><input type="date" id="bodyDate" required min="1900-01-01"></div>
+            <button type="button" class="workout-arrow" id="bodyNewer" aria-label="Uudempi mittauspäivä">›</button>
+          </div>
+          <p class="fineprint workout-swipe-note">Pyyhkäise oikealle: vanhempi mittaus · vasemmalle: uudempi</p>
           <div class="body-form-grid">
             <label>Paino (kg)<input id="bodyWeight" type="number" step="any" min="1" max="500" inputmode="decimal" placeholder="Valinnainen"></label>
             <label>Vyötärön ympärys (cm)<input id="bodyWaist" type="number" step="any" min="20" max="300" inputmode="decimal" placeholder="Valinnainen"></label>
@@ -197,15 +212,15 @@
       <div class="section-heading"><h2 id="homeDate">Tänään</h2></div>
       <div class="day-navigation">
         <div class="day-nav-row" role="group" aria-label="Valitse yhteenvedon päivä">
-          <button type="button" class="day-arrow" id="dayPrev" aria-label="Edellinen päivä">‹</button>
+          <button type="button" class="day-arrow workout-arrow" id="dayPrev" aria-label="Edellinen päivä">‹</button>
           <input type="date" id="dayPicker" aria-label="Valitse päivämäärä">
-          <button type="button" class="day-arrow" id="dayNext" aria-label="Seuraava päivä">›</button>
+          <button type="button" class="day-arrow workout-arrow" id="dayNext" aria-label="Seuraava päivä">›</button>
           <button type="button" class="day-today" id="dayToday">Tänään</button>
         </div>
         <p class="fineprint day-swipe-hint">Pyyhkäise oikealle: edellinen päivä · vasemmalle: seuraava päivä.</p>
         <p id="dayStatus" class="muted" role="status" aria-live="polite"></p>
       </div>
-      <div id="daySwipeArea">
+      <div id="daySwipeArea" tabindex="0" aria-label="Päivän tiedot. Selaa pyyhkäisemällä tai nuolinäppäimillä.">
       <div class="metric-grid">
         <article class="metric-card"><span>Askeleet</span><strong id="stepsValue">—</strong><small id="stepsNote"></small></article>
         <article class="metric-card"><span>Harjoitukset</span><strong id="workoutValue">—</strong><small id="dayWorkoutNote">Kirjatut harjoitukset</small></article>
@@ -415,14 +430,14 @@
     </section>
   </main>
 
-  <footer><span>Polar Activity Analytics</span><span>Versio 2.15.2 · Ei Polar-tuote</span></footer>
+  <footer><span>Polar Activity Analytics</span><span>Versio 2.15.3 · Ei Polar-tuote</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="reports.js?v=2.15.2"></script>
-  <script src="vault.js?v=2.15.2"></script>
-  <script src="polar-import.js?v=2.15.2"></script>
-  <script src="v4.js?v=2.15.2"></script>
-  <script src="nutrition.js?v=2.15.2"></script>
-  <script src="app.js?v=2.15.2"></script>
+  <script src="reports.js?v=2.15.3"></script>
+  <script src="vault.js?v=2.15.3"></script>
+  <script src="polar-import.js?v=2.15.3"></script>
+  <script src="v4.js?v=2.15.3"></script>
+  <script src="nutrition.js?v=2.15.3"></script>
+  <script src="app.js?v=2.15.3"></script>
 </body>
 </html>

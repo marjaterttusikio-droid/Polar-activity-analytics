@@ -24,14 +24,14 @@ function toast(message){const el=document.getElementById("toast");el.textContent
 function dateLabel(date){return new Date(date+"T12:00:00").toLocaleDateString("fi-FI",{day:"numeric",month:"numeric"})}
 
 const R=window.PolarReports,V4=window.PolarV4,B=R.Body,N=window.PolarNutrition;
-let localBody=[],bodyRange="14",bodyYear=null,bodyRefs=true;
+let localBody=[],bodyRange="14",bodyYear=null,bodyRefs=true,bodySelectedDate=null;
 let localDaily=[],localWorkouts=[],localCorrections=[],localHrLimits=null,localV4Weight=null,localV4Factor=V4.DEFAULT_FACTOR,reportPeriod="month",reportSelection={};
 let historyPeriod="year";
 let consumerView="dashboard",technicalMode=false,newSelections={month:null,year:null},trendSelection="12";
-let homeDay=null,dayGesture=null;
+let homeDay=null,navigationEpoch=0;
 let dashDay=null,nutritionTrendRange="14";
-let nutritionSelected=null,nutritionGesture=null,nutritionRefs=true;
-let workoutSport="",workoutYear="",workoutMonth="",workoutSelected=null,workoutGesture=null,workoutEditId=null;
+let nutritionSelected=null,nutritionRefs=true;
+let workoutSport="",workoutYear="",workoutMonth="",workoutSelected=null,workoutEditId=null;
 const $=id=>document.getElementById(id);
 const valid=R.number;
 const display=(n,unit="")=>n===null||n===undefined?"—":Number(n).toLocaleString("fi-FI",{maximumFractionDigits:1})+(unit?" "+unit:"");
@@ -136,21 +136,30 @@ $("dayPrev").addEventListener("click",()=>browseHomeDay(-1));
 $("dayNext").addEventListener("click",()=>browseHomeDay(1));
 $("dayToday").addEventListener("click",()=>chooseHomeDay(R.localToday()));
 $("dayPicker").addEventListener("change",()=>chooseHomeDay($("dayPicker").value));
-// Direction: a right swipe reveals the previous day, like paging backward.
-// Only respond to a clear single-finger horizontal gesture, not vertical scroll.
-$("daySwipeArea").addEventListener("touchstart",e=>{
-  if(e.touches.length!==1){dayGesture=null;return}
-  const t=e.touches[0];dayGesture={x:t.clientX,y:t.clientY,id:t.identifier};
-},{passive:true});
-$("daySwipeArea").addEventListener("touchcancel",()=>{dayGesture=null},{passive:true});
-$("daySwipeArea").addEventListener("touchend",e=>{
-  const start=dayGesture;dayGesture=null;
-  if(!start||e.touches.length)return;
-  const t=Array.from(e.changedTouches).find(x=>x.identifier===start.id);
-  if(!t)return;
-  const dx=t.clientX-start.x,dy=t.clientY-start.y;
-  if(Math.abs(dx)>=55&&Math.abs(dx)>Math.abs(dy)*1.5)browseHomeDay(dx>0?-1:1);
-},{passive:true});
+// Shared chronology: right arrow or left swipe = newer (+1).
+// Gestures started on controls or horizontally scrollable content are ignored.
+function bindChronologicalNavigation(id,allowed,move){
+  const area=$(id);let gesture=null;
+  area.addEventListener("keydown",e=>{
+    if(e.target!==area||!allowed()||!deadlineCheck())return;
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();move(e.key==="ArrowLeft"?-1:1);}
+  });
+  area.addEventListener("touchstart",e=>{
+    gesture=null;
+    if(!allowed()||!deadlineCheck()||e.touches.length!==1||e.target?.closest?.("button,input,select,textarea,a,label,summary,[contenteditable],.coverage-scroll,.consumer-chart-scroll"))return;
+    const t=e.touches[0];gesture={id:t.identifier,x:t.clientX,y:t.clientY,epoch:navigationEpoch};
+  },{passive:true});
+  area.addEventListener("touchmove",e=>{if(e.touches.length!==1)gesture=null;},{passive:true});
+  area.addEventListener("touchcancel",()=>{gesture=null;},{passive:true});
+  area.addEventListener("touchend",e=>{
+    const g=gesture;gesture=null;
+    if(!g||g.epoch!==navigationEpoch||e.touches.length||!allowed()||!deadlineCheck())return;
+    const t=Array.from(e.changedTouches).find(x=>x.identifier===g.id);if(!t)return;
+    const dx=t.clientX-g.x,dy=t.clientY-g.y;
+    if(Math.abs(dx)>=65&&Math.abs(dx)>Math.abs(dy)*1.5)move(dx>0?-1:1);
+  },{passive:true});
+}
+bindChronologicalNavigation("daySwipeArea",()=>true,browseHomeDay);
 function renderWeekly(rows){
   const max=Math.max(10000,...rows.map(x=>valid(x.steps)??0));
   const rough=max/4,power=10**Math.floor(Math.log10(rough));
@@ -241,9 +250,10 @@ function renderWorkouts(rows){
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function switchTab(name){
+  if(session&&consumerView==="body"&&name!=="body"&&!allowBodyDateChange())return;
   const enteringBody=name==="body"&&consumerView!=="body";
   if(name==="workout-browser"&&consumerView!=="workout-browser")resetWorkoutBrowser();
-  workoutGesture=null;nutritionGesture=null;
+  navigationEpoch++;
   if(name==="nutrition"&&consumerView!=="nutrition")nutritionSelected=null;
   if(name==="dev"){technicalMode=true;name="home"}
   else if(["dashboard","summary-month","summary-year","trends","body","workout-browser","nutrition"].includes(name))technicalMode=false;
@@ -533,7 +543,7 @@ function clearImport(){
 }
 function clearRenderedData(){
   newSelections={month:null,year:null};trendSelection="12";consumerView="dashboard";technicalMode=false;
-  localBody=[];bodyRange="14";bodyYear=null;bodyRefs=true;
+  localBody=[];bodyRange="14";bodyYear=null;bodyRefs=true;bodySelectedDate=null;
   dashDay=null; nutritionTrendRange="14";$("nutritionTrendRange").value="14";
   $("dashDayPicker").value="";$("dashDayPicker").max="";$("dashDayPicker").min="1900-01-01";$("dashDayContent").innerHTML="";$("nutritionTrendContent").innerHTML="";$("goalStatus").textContent="";for(const g of goalConfig)$(g.id).value="";
   resetWorkoutBrowser();$("workoutSportEditor").open=false;$("workoutSportEditor").hidden=true;$("workoutSportCustom").value="";$("workoutSportCustomRow").hidden=true;$("workoutSportSave").disabled=true;for(const id of ["workoutSportEdit","workoutSportFilter","workoutYearFilter","workoutMonthFilter","workoutJump","workoutBrowseContent"])$(id).innerHTML="";
@@ -544,13 +554,13 @@ function clearRenderedData(){
   for(const id of ["summaryMonthContent","summaryYearContent","trendContent","summaryMonth","summaryYear"])$(id).innerHTML="";
   for(const id of ["dashMonthLabel","dashGoal","dashSteps"])$(id).textContent="";
   $("trendRange").value="12";
-  localDaily=[];localWorkouts=[];localCorrections=[];localHrLimits=null;localV4Weight=null;localV4Factor=V4.DEFAULT_FACTOR;reportSelection={};homeDay=null;dayGesture=null;
+  localDaily=[];localWorkouts=[];localCorrections=[];localHrLimits=null;localV4Weight=null;localV4Factor=V4.DEFAULT_FACTOR;reportSelection={};homeDay=null;navigationEpoch++;
   $("dayPicker").value="";$("dayPicker").min="";$("dayPicker").max="";$("weeklyChart").setAttribute("aria-label","");
   for(const id of ["v4Day","v4Week","weeklyChart","workoutList","reportContent","historyContent","coverageContent","v4Coverage","v4ImportResult","reportDate","compareDate"])$(id).innerHTML="";
   for(const id of ["homeDate","dayStatus","dayWorkoutNote","weekRange","weekStepsValue","weekStepsNote","weekWorkoutValue","weekWorkoutNote","weekSummaryRange","weekSummaryHeading","hrLimitsStatus","stepsValue","stepsNote","workoutValue","dbStatus","insightText","reportNotice","toast"])$(id).textContent="";
   $("toast").classList.remove("show");
   for(let i=0;i<6;i++)$("hrLimit"+i).value="";$("hrSave").disabled=true;$("hrReset").hidden=true;
-  nutritionSelected=null;nutritionGesture=null;nutritionRefs=true;$("nutritionRefs").checked=true;
+  nutritionSelected=null;nutritionRefs=true;$("nutritionRefs").checked=true;
   for(const id of ["nutritionJump","nutritionBrowseContent"])$(id).innerHTML="";
   for(const id of ["nutritionBrowseDate","nutritionBrowseCount"])$(id).textContent="";
   clearNutritionImport();$("nutritionResult").textContent="";$("nutritionResult").hidden=true;$("nutritionCoverage").textContent="";
@@ -695,7 +705,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.2: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.3: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -705,7 +715,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.2: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.3: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 function clearNutritionImport(){
@@ -1191,10 +1201,10 @@ function pairHtml(labelA,valueA,labelB,valueB){
 function heroHtml(value,label){return '<div class="summary-hero"><strong class="summary-big">'+value+'</strong><span class="summary-label">'+label+'</span></div>'}
 function renderConsumerSummary(period){
   const id=period==="month"?"summaryMonth":"summaryYear",el=$(id),target=$(id+"Content"),keys=consumerKeys(period);
-  if(!keys.length){el.innerHTML="";el.disabled=true;target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja. Tuo Polar-tiedot Omat tiedot -näkymässä.</p></article>';return}
+  if(!keys.length){$(id+"Older").disabled=true;$(id+"Newer").disabled=true;el.innerHTML="";el.disabled=true;target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja. Tuo Polar-tiedot Omat tiedot -näkymässä.</p></article>';return}
   el.disabled=false;
   const key=keys.includes(newSelections[period])?newSelections[period]:latestConsumerKey(period);
-  newSelections[period]=key;el.innerHTML=keys.map(k=>'<option value="'+k+'">'+escapeHtml(periodLabel(k))+'</option>').join("");el.value=key;
+  newSelections[period]=key;const index=keys.indexOf(key);$(id+"Older").disabled=index===keys.length-1;$(id+"Newer").disabled=index<=0;el.innerHTML=keys.map(k=>'<option value="'+k+'">'+escapeHtml(periodLabel(k))+'</option>').join("");el.value=key;
   const p=consumerSummary(period,key),m=p.data.metrics,monthly=period==="month";
   const comparison=monthly?R.monthComparisons(key,localDaily,localWorkouts,localCorrections):null;
   const note='<p class="muted">'+niceDate(p.start)+' – '+niceDate(p.end)+(p.ongoing?' · Keskeneräinen jakso':'')+'</p>';
@@ -1215,6 +1225,16 @@ function renderConsumerSummary(period){
   html+=zonePanel(zoneSummary(p.start,p.end))+sportPanel(p.data)+bodySummaryPanel(p.start,p.end);
   html+='<p class="fineprint">Päiväkeskiarvot perustuvat saatavilla oleviin päiviin; Flow-kuukausisummat koko kuukauteen. '+(monthly?"Kolmen kuukauden päiväkeskiarvot painotetaan tunnetuilla päivillä; harjoitusmäärä ja kesto ovat kuukausikeskiarvoja. Jos jokin vertailukuukausi puuttuu, kolmen kuukauden vertailua ei lasketa. Muutokset lasketaan pyöristämättömistä arvoista. ":"")+'Puuttuvaa mittausta ei tulkita nollaksi.</p>';
   target.innerHTML=html;
+}
+function moveConsumerPeriod(period,delta){
+  if(!deadlineCheck()||consumerView!=="summary-"+period)return;
+  const keys=consumerKeys(period),i=keys.indexOf(newSelections[period]),next=i-delta;
+  if(i>=0&&next>=0&&next<keys.length){newSelections[period]=keys[next];renderConsumerSummary(period);}
+}
+for(const [period,id] of [["month","summaryMonth"],["year","summaryYear"]]){
+  $(id+"Older").addEventListener("click",()=>moveConsumerPeriod(period,-1));
+  $(id+"Newer").addEventListener("click",()=>moveConsumerPeriod(period,1));
+  bindChronologicalNavigation(id+"Content",()=>consumerView==="summary-"+period,delta=>moveConsumerPeriod(period,delta));
 }
 const trendFields=[
   {key:"v4Goal",name:"Aktiivisuustavoite",unit:"%",line:true,avg:true},
@@ -1268,11 +1288,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.2).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.3).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.2 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.3 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1298,7 +1318,7 @@ function renderConsumerTrends(){
   target.innerHTML=html;
 }
 // Individual workout browser and encrypted manual sport corrections.
-function resetWorkoutBrowser(){workoutSport="";workoutYear="";workoutMonth="";workoutSelected=null;workoutGesture=null;workoutEditId=null}
+function resetWorkoutBrowser(){workoutSport="";workoutYear="";workoutMonth="";workoutSelected=null;workoutEditId=null}
 function workoutSportName(w){return typeof w.sport==="string"&&w.sport.trim()?w.sport:"Tuntematon laji"}
 function workoutSportKey(w){return P.unresolvedSport(w.sport)?"Tuntematon laji":workoutSportName(w)}
 function workoutBrowseRows(){
@@ -1414,21 +1434,7 @@ for(const [id,set] of [["workoutSportFilter",v=>workoutSport=v],["workoutYearFil
 $("workoutJump").addEventListener("change",()=>{if(deadlineCheck()){const row=workoutBrowseRows()[Number($("workoutJump").value)];if(row){workoutSelected=row.id;renderWorkoutBrowser()}}});
 $("workoutNewer").addEventListener("click",()=>moveWorkoutBrowse(-1));
 $("workoutOlder").addEventListener("click",()=>moveWorkoutBrowse(1));
-$("workoutSwipeArea").addEventListener("keydown",e=>{if(e.target!==$("workoutSwipeArea"))return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();moveWorkoutBrowse(e.key==="ArrowLeft"?-1:1)}});
-$("workoutSwipeArea").addEventListener("touchstart",e=>{
-  workoutGesture=null;
-  if(!deadlineCheck()||consumerView!=="workout-browser"||e.touches.length!==1)return;
-  const t=e.touches[0];workoutGesture={id:t.identifier,x:t.clientX,y:t.clientY};
-},{passive:true});
-$("workoutSwipeArea").addEventListener("touchmove",e=>{if(e.touches.length!==1)workoutGesture=null},{passive:true});
-$("workoutSwipeArea").addEventListener("touchcancel",()=>{workoutGesture=null},{passive:true});
-$("workoutSwipeArea").addEventListener("touchend",e=>{
-  const g=workoutGesture;workoutGesture=null;
-  if(!g||e.touches.length)return;
-  const t=Array.from(e.changedTouches).find(t=>t.identifier===g.id);if(!t)return;
-  const dx=t.clientX-g.x,dy=t.clientY-g.y;
-  if(Math.abs(dx)>=65&&Math.abs(dx)>Math.abs(dy)*1.5)moveWorkoutBrowse(dx<0?1:-1);
-},{passive:true});
+bindChronologicalNavigation("workoutSwipeArea",()=>consumerView==="workout-browser",delta=>moveWorkoutBrowse(-delta));
 
 // Day-only, read-only view over the existing authenticated nutrition records.
 function nutritionRows(){return N.records(session?.data?.settings||[]).filter(r=>r.date<=R.localToday()).reverse()}
@@ -1491,19 +1497,7 @@ $("nutritionNewer").addEventListener("click",()=>moveNutritionBrowse(-1));
 $("nutritionOlder").addEventListener("click",()=>moveNutritionBrowse(1));
 $("nutritionJump").addEventListener("change",()=>{if(deadlineCheck()&&consumerView==="nutrition"&&nutritionRows().some(r=>r.date===$("nutritionJump").value)){nutritionSelected=$("nutritionJump").value;renderNutritionBrowser();}});
 $("nutritionRefs").addEventListener("change",()=>{if(deadlineCheck()&&consumerView==="nutrition"){nutritionRefs=$("nutritionRefs").checked;renderNutritionBrowser();}});
-$("nutritionSwipeArea").addEventListener("keydown",e=>{if(e.target!==$("nutritionSwipeArea"))return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();moveNutritionBrowse(e.key==="ArrowLeft"?-1:1);}});
-$("nutritionSwipeArea").addEventListener("touchstart",e=>{
-  nutritionGesture=null;if(!deadlineCheck()||consumerView!=="nutrition"||e.touches.length!==1)return;
-  const t=e.touches[0];nutritionGesture={id:t.identifier,x:t.clientX,y:t.clientY};
-},{passive:true});
-$("nutritionSwipeArea").addEventListener("touchmove",e=>{if(e.touches.length!==1)nutritionGesture=null},{passive:true});
-$("nutritionSwipeArea").addEventListener("touchcancel",()=>{nutritionGesture=null},{passive:true});
-$("nutritionSwipeArea").addEventListener("touchend",e=>{
-  const g=nutritionGesture;nutritionGesture=null;if(!g||e.touches.length)return;
-  const t=Array.from(e.changedTouches).find(t=>t.identifier===g.id);if(!t)return;
-  const dx=t.clientX-g.x,dy=t.clientY-g.y;
-  if(Math.abs(dx)>=65&&Math.abs(dx)>Math.abs(dy)*1.5)moveNutritionBrowse(dx<0?1:-1);
-},{passive:true});
+bindChronologicalNavigation("nutritionSwipeArea",()=>consumerView==="nutrition",delta=>moveNutritionBrowse(-delta));
 
 function refreshConsumer(){
   if(consumerView==="summary-month")renderConsumerSummary("month");
@@ -1566,12 +1560,47 @@ function bodyPreview(){
     $("bodyPreview").innerHTML='<div class="summary-pair"><div><span class="summary-label">BMI</span><strong>'+bodyFmt("bmi",a.bmi?.value)+'</strong><small>'+escapeHtml(bodySource("bmi",a.bmi))+'</small></div><div><span class="summary-label">Vyötärö-pituussuhde</span><strong>'+bodyFmt("whtr",a.whtr?.value)+'</strong><small>'+escapeHtml(bodySource("whtr",a.whtr))+'</small></div></div>';
   }catch(err){$("bodyPreview").textContent=err.message}
 }
+function bodyAdjacentDate(date,delta){
+  const dates=localBody.map(r=>r.key.slice(5)).filter(d=>d<=R.localToday()).sort();
+  return delta<0?dates.filter(d=>d<date).at(-1):dates.find(d=>d>date);
+}
+function updateBodyArrows(){
+  const date=bodySelectedDate||R.localToday();
+  $("bodyOlder").disabled=!bodyAdjacentDate(date,-1);$("bodyNewer").disabled=!bodyAdjacentDate(date,1);
+}
+function bodyFormDirty(){
+  if(!bodySelectedDate)return false;
+  const row=localBody.find(r=>r.key==="body-"+bodySelectedDate);
+  return B.fields.some(k=>{
+    const input=$(bodyIds[k]);
+    if(input.validity?.badInput)return true;
+    const raw=String(input.value).trim();
+    return raw===""?row?.[k]!==undefined:row?.[k]===undefined||Number(raw)!==row[k];
+  });
+}
+function allowBodyDateChange(){
+  return !bodyFormDirty()||confirm("Mittauksessa on tallentamattomia muutoksia. Hylätäänkö muutokset?");
+}
+function requestBodyDate(date){
+  if(!deadlineCheck())return false;
+  if(mutationBusy){$("bodyDate").value=bodySelectedDate||R.localToday();return false;}
+  if(!R.validDate(date)||date<"1900-01-01"||date>R.localToday()){$("bodyDate").value=bodySelectedDate||R.localToday();return false;}
+  if(date===bodySelectedDate){$("bodyDate").value=date;return true;}
+  if(!allowBodyDateChange()){$("bodyDate").value=bodySelectedDate;return false;}
+  selectBodyDate(date);return true;
+}
+function moveBodyBrowse(delta){
+  if(!deadlineCheck()||consumerView!=="body"||mutationBusy)return;
+  const date=bodyAdjacentDate(bodySelectedDate||R.localToday(),delta);
+  if(date)requestBodyDate(date);
+}
 function selectBodyDate(date){
-  if(!R.validDate(date)||date>R.localToday())date=R.localToday();
+  if(!R.validDate(date)||date<"1900-01-01"||date>R.localToday())date=R.localToday();
+  bodySelectedDate=date;
   $("bodyDate").max=R.localToday();$("bodyDate").value=date;
   const row=localBody.find(r=>r.key==="body-"+date);
   for(const k of B.fields)$(bodyIds[k]).value=row?.[k]??"";
-  $("bodyStatus").textContent="";bodyPreview();
+  $("bodyStatus").textContent="";updateBodyArrows();bodyPreview();
 }
 function renderBody(){
   const today=R.localToday();
@@ -1582,7 +1611,7 @@ function renderBody(){
     const values=B.fields.filter(k=>r[k]!==undefined).map(k=>B.names[k]+": "+bodyFmt(k,r[k])).join(" · ");
     return '<div class="body-history-row"><div><strong>'+niceDate(date)+'</strong><small>'+escapeHtml(values)+'</small></div><div class="body-history-actions"><button type="button" class="secondary-btn" data-body-edit="'+date+'">Muokkaa</button><button type="button" class="text-btn" data-body-delete="'+date+'">Poista</button></div></div>';
   }).join(""):'<p class="muted">Ei tallennettuja kehon mittauksia.</p>';
-  if(!$("bodyDate").value)selectBodyDate(today);else bodyPreview();
+  if(!$("bodyDate").value)selectBodyDate(today);else {updateBodyArrows();bodyPreview();}
 }
 async function saveBody(row,remove=false){
   if(!deadlineCheck()||mutationBusy)return;
@@ -1609,14 +1638,17 @@ $("bodyForm").addEventListener("submit",e=>{
   e.preventDefault();if(!deadlineCheck())return;
   try{return saveBody(readBodyForm())}catch(err){$("bodyStatus").textContent=err.message}
 });
-$("bodyDate").addEventListener("change",()=>{if(deadlineCheck()){if(!R.validDate($("bodyDate").value)||$("bodyDate").value>R.localToday()||$("bodyDate").value<"1900-01-01"){selectBodyDate(R.localToday());return}selectBodyDate($("bodyDate").value)}});
+$("bodyDate").addEventListener("change",()=>requestBodyDate($("bodyDate").value));
 for(const k of B.fields)$(bodyIds[k]).addEventListener("input",()=>{if(deadlineCheck())bodyPreview()});
-$("bodyToday").addEventListener("click",()=>{if(deadlineCheck())selectBodyDate(R.localToday())});
+$("bodyToday").addEventListener("click",()=>requestBodyDate(R.localToday()));
+$("bodyOlder").addEventListener("click",()=>moveBodyBrowse(-1));
+$("bodyNewer").addEventListener("click",()=>moveBodyBrowse(1));
+bindChronologicalNavigation("bodySwipeArea",()=>consumerView==="body",moveBodyBrowse);
 $("bodyHistory").addEventListener("click",e=>{
   if(!deadlineCheck()||mutationBusy)return;
   const edit=e.target.closest("[data-body-edit]"),del=e.target.closest("[data-body-delete]");
-  if(edit){selectBodyDate(edit.dataset.bodyEdit);if(typeof $("bodyForm").scrollIntoView==="function")$("bodyForm").scrollIntoView({block:"start"});}
-  if(del)return saveBody({key:"body-"+del.dataset.bodyDelete},true);
+  if(edit&&requestBodyDate(edit.dataset.bodyEdit)){if(typeof $("bodyForm").scrollIntoView==="function")$("bodyForm").scrollIntoView({block:"start"});}
+  if(del&&allowBodyDateChange())return saveBody({key:"body-"+del.dataset.bodyDelete},true);
 });
 function bodySummaryPanel(start,end){
   const all=B.at(localBody,end);
@@ -1781,6 +1813,7 @@ function moveDashboardDay(delta){
 }
 $("dashDayPrev").addEventListener("click",()=>moveDashboardDay(-1));
 $("dashDayNext").addEventListener("click",()=>moveDashboardDay(1));
+bindChronologicalNavigation("dashDayContent",()=>consumerView==="dashboard",moveDashboardDay);
 $("dashDayPicker").addEventListener("change",()=>{
   if(!deadlineCheck()||consumerView!=="dashboard")return;
   const {today,first}=dashboardDayBounds(),v=$("dashDayPicker").value;

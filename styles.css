@@ -331,3 +331,10 @@ button:disabled{opacity:.55;cursor:not-allowed}
 /* 2.15.1: compact dashboard tiles; chart colors are reused from the BMI bands. */
 .dash-day-metric{background:#eff4f7}
 .dash-day-metric .dash-day-target{font-size:12px;line-height:1.35;color:#465b6b}
+
+/* 2.15.3: consistent chronological gesture surfaces and controls. */
+.chronological-swipe{touch-action:pan-y pinch-zoom}
+.chronological-swipe:focus-visible,#daySwipeArea:focus-visible{outline:2px solid #4779b8;outline-offset:3px}
+.workout-browser-nav .workout-nav-center select,.workout-browser-nav .workout-nav-center input{width:100%;min-width:0}
+#bodySwipeArea .workout-browser-nav{margin:8px 0 3px}
+.day-arrow.workout-arrow{min-height:48px;flex-basis:48px;font:800 30px system-ui}

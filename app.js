@@ -705,7 +705,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.4: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.6: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -715,7 +715,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.4: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.6: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 function clearNutritionImport(){
@@ -751,7 +751,7 @@ $("nutritionImport").addEventListener("click",async()=>{
     const csv=parsed.method==="fatsecret-csv",merged=N.merge(current.data,parsed.rows),s=merged.stats;
     const summary=parsed.from+" – "+parsed.to+" · "+(parsed.dayCount??parsed.rows.length)+" päiväyhteenvetoa\nUusia: "+s.added+" · päivitettyjä: "+s.changed+" · ennallaan: "+s.unchanged+" · tyhjiä: "+(s.empty+(parsed.empty||0))+" · vanhempia: "+s.older+" · ristiriitoja: "+s.conflicts;
     const lines=parsed.rows.map(r=>niceDate(r.date)+(r.date===R.localToday()?" (kuluva päivä)":"")+(r.method==="fatsecret-csv"?" · FatSecret":" · "+r.records+" tietuetta")+(Object.entries(r.nutrients).map(([k,v])=>" · "+(N.LABELS[k]||k)+": "+display(v.sum,N.FIELDS[k])+(r.method==="fatsecret-csv"?"":" ("+v.count+"/"+r.records+")")).join("")));
-    const diagnostics=summary+"\n"+lines.join("\n");
+    const diagnostics=summary+(csv?"\nElintarvikekirjauksia: "+parsed.rows.reduce((n,r)=>n+(r.diary||[]).reduce((a,m)=>a+m.foods.length,0),0):"")+"\n"+lines.join("\n");
     nutritionResult(diagnostics);
     if(!merged.updated)return;
     const note=csv?" CSV:n muodostamisaikaa ei tunneta. Varmista, että tämä on uusin raportti. Muuttuneet päiväyhteenvedot korvaavat aiemmat arvot; puuttuvaa ravintoainetta ei täytetä vanhalla arvolla.":"";
@@ -1288,11 +1288,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.4).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.6).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.4 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.6 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1452,6 +1452,49 @@ function nutritionMetric(row,key,reference="",extra=""){
     (extra?'<small>'+escapeHtml(extra)+'</small>':'')+
     (nutritionRefs&&reference?'<small class="nutrition-reference">'+escapeHtml(reference)+'</small>':'')+'</div>';
 }
+// Food classifications describe composition, not the adequacy of a meal or diet.
+function proteinClass(ratio){
+  if(!Number.isFinite(ratio))return null;
+  return ratio<3?{label:"Pienempi proteiinin energiaosuus",color:B.bmiBands[0].color}:ratio<5?{label:"Proteiinin lähde",color:B.bmiBands[2].color}:{label:"Runsasproteiininen",color:B.bmiBands[1].color};
+}
+function densityClass(value){
+  if(!Number.isFinite(value))return null;
+  const i=value<60?0:value<150?1:value<400?2:3;
+  return {label:["Erittäin pieni energiatiheys","Pieni energiatiheys","Kohtalainen energiatiheys","Suuri energiatiheys"][i],color:B.bmiBands[i].color};
+}
+function foodDiaryMetric(label,value,unit,classification,note=""){
+  return '<div class="nutrition-metric"'+(classification?' style="background-color:'+classification.color+'"':'')+'><small>'+escapeHtml(label)+'</small><strong>'+escapeHtml(display(value,unit))+'</strong>'+(classification?'<small>'+escapeHtml(classification.label)+'</small>':'')+(note?'<small>'+escapeHtml(note)+'</small>':'')+'</div>';
+}
+function diaryRatioMetric(ratio,food=false){
+  return foodDiaryMetric("Proteiini-energiasuhde",ratio,"g/100 kcal",food?proteinClass(ratio):null,ratio===null?"":display(ratio*4,"E%"));
+}
+function diaryDensityMetric(entries,unit){
+  const d=N.density(entries,unit);
+  return foodDiaryMetric(unit==="g"?"Energiatiheys (g)":"Energiatiheys (ml)",d.value,"kcal/100 "+unit,unit==="g"?densityClass(d.value):null,d.n?display(d.quantity,unit)+" · "+d.n+"/"+d.total+" kirjausta":"Ei laskettavaa määrää");
+}
+function foodDiaryHtml(row){
+  const ratio=nutritionEPercent(row,"proteinG",4);
+  const dayRatio=ratio===null?null:ratio/4,meals=row.diary||[],foods=meals.flatMap(m=>m.foods);
+  const mealHtml=meals.map(m=>{
+    if(!m.foods.length&&!Object.keys(m.nutrients).length)return '<details class="food-diary-meal"><summary>'+escapeHtml(N.MEALS[m.key])+' · Ei kirjauksia</summary></details>';
+    const r=N.proteinRatio(m.nutrients.energyKcal,m.nutrients.proteinG);
+    return '<details class="food-diary-meal" open><summary>'+escapeHtml(N.MEALS[m.key])+' · '+m.foods.length+' kirjausta</summary>'+
+      '<p class="muted">Energia: '+escapeHtml(display(m.nutrients.energyKcal,"kcal"))+' · Proteiini: '+escapeHtml(display(m.nutrients.proteinG,"g"))+'</p>'+
+      '<div class="nutrition-grid">'+diaryRatioMetric(r)+diaryDensityMetric(m.foods,"g")+diaryDensityMetric(m.foods,"ml")+'</div>'+
+      m.foods.map(f=>{
+        const a=N.amount(f.portion),e=f.nutrients.energyKcal,r=N.proteinRatio(e,f.nutrients.proteinG),d=a&&Number.isFinite(e)?e/a.value*100:null;
+        const unit=a?.unit||"g";
+        const detail=Object.keys(f.nutrients).filter(k=>N.LABELS[k]&&k!=="energyKcal"&&k!=="proteinG").map(k=>'<div><dt>'+escapeHtml(N.LABELS[k])+'</dt><dd>'+escapeHtml(display(f.nutrients[k],N.FIELDS[k]))+'</dd></div>').join("");
+        return '<article class="food-diary-item"><h4>'+escapeHtml(f.name)+'</h4><p class="muted">'+escapeHtml(f.portion||"Määrä tuntematon")+' · '+escapeHtml(display(e,"kcal"))+' · Proteiini '+escapeHtml(display(f.nutrients.proteinG,"g"))+'</p>'+
+          '<div class="nutrition-grid">'+diaryRatioMetric(r,true)+foodDiaryMetric("Energiatiheys",d,"kcal/100 "+unit,unit==="g"?densityClass(d):null)+'</div>'+
+          (detail?'<details><summary>Muut kirjatut ravintoaineet</summary><dl class="food-diary-nutrients">'+detail+'</dl></details>':'')+'</article>';
+      }).join("")+'</details>';
+  }).join("");
+  return '<section class="food-diary"><h3>Ruokapäiväkirja</h3><div class="nutrition-grid">'+diaryRatioMetric(dayRatio)+(foods.length?diaryDensityMetric(foods,"g")+diaryDensityMetric(foods,"ml"):'')+'</div>'+
+    (foods.length?'<p class="fineprint">Energiatiheys lasketaan vain kirjauksista, joissa energia ja määrä tunnetaan. Grammoina ja millilitroina kirjatut tuotteet pidetään erillään; grammoina kirjattu tuote voi olla myös juoma. Määrät eivät välttämättä kata koko päivää. </p>'+mealHtml:
+      '<p class="muted">Elintarviketietoja ei ole tallennettu tältä päivältä. Tuo FatSecretin yksityiskohtainen CSV uudelleen nähdäksesi ateriat ja elintarvikkeet.</p>')+
+    '<p class="fineprint">Värit kuvaavat elintarvikkeen koostumusta, eivät terveellisyyttä tai ruokavalion riittävyyttä. Proteiiniluokat: EU 1924/2006 (12 ja 20 E%). Energiatiheyden luokat: Rolls ja Barnett (60, 150 ja 400 kcal/100 g). — = ei tietoa.</p></section>';
+}
 function renderNutritionBrowser(){
   const rows=nutritionRows();let i=rows.findIndex(r=>r.date===nutritionSelected);if(i<0)i=0;
   const r=rows[i];nutritionSelected=r?.date??null;
@@ -1485,7 +1528,7 @@ function renderNutritionBrowser(){
     nutritionMetric(r,"potassiumMg","Riittävän saannin viite: 3 500 mg / vrk")+
     nutritionMetric(r,"cholesterolMg","Ei yleistä numeerista päivittäistä viitettä.")+'</div>'+
     '<p class="fineprint">— = ei tietoa. Kirjattu nolla voi myös johtua puutteellisista elintarviketiedoista.</p>'+
-    (nutritionRefs?'<aside class="nutrition-guidance"><strong>Kansalliset ravitsemussuositukset 2024</strong><p class="fineprint">Yleisiä aikuisten väestötason viitteitä, eivät henkilökohtaisia tavoitteita. Yksittäistä päivää ei luokitella hyväksi tai huonoksi eikä arvioida riittäväksi. Tarve vaihtelee yksilöllisesti; esimerkiksi munuaissairaus voi muuttaa kaliumsuositusta. Lähde: Valtion ravitsemusneuvottelukunta ja THL, Kestävää terveyttä ruoasta (2024).</p></aside>':'');
+    (nutritionRefs?'<aside class="nutrition-guidance"><strong>Kansalliset ravitsemussuositukset 2024</strong><p class="fineprint">Yleisiä aikuisten väestötason viitteitä, eivät henkilökohtaisia tavoitteita. Yksittäistä päivää ei luokitella hyväksi tai huonoksi eikä arvioida riittäväksi. Tarve vaihtelee yksilöllisesti; esimerkiksi munuaissairaus voi muuttaa kaliumsuositusta. Lähde: Valtion ravitsemusneuvottelukunta ja THL, Kestävää terveyttä ruoasta (2024).</p></aside>':'')+foodDiaryHtml(r);
 }
 function moveNutritionBrowse(delta){
   if(!deadlineCheck()||consumerView!=="nutrition")return;
@@ -1768,7 +1811,7 @@ function dashboardDayValues(day){
 function dashboardDayColors(v,goals=activeGoals()){
   const green="#d8efdf",achieved=(value,target)=>Number.isFinite(value)&&value>=target?green:null;
   const bmiColor=B.classification("bmi",v.bmi)?.color||null;
-  return {v4Goal:achieved(v.goal,goals.v4Goal),steps:achieved(v.steps,goals.steps),
+  return {v4Goal:achieved(Number.isFinite(v.goal)?Math.round(v.goal):null,goals.v4Goal),steps:achieved(v.steps,goals.steps),
     weight:bmiColor,bmi:bmiColor,
     energyKcal:!v.partial&&Number.isFinite(v.energy)&&v.energy>0&&v.energy<goals.energyKcal?green:null,
     proteinG:achieved(v.protein,goals.proteinG)};

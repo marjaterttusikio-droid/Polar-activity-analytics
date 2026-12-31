@@ -338,3 +338,15 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .workout-browser-nav .workout-nav-center select,.workout-browser-nav .workout-nav-center input{width:100%;min-width:0}
 #bodySwipeArea .workout-browser-nav{margin:8px 0 3px}
 .day-arrow.workout-arrow{min-height:48px;flex-basis:48px;font:800 30px system-ui}
+
+.food-diary{border-top:1px solid var(--line);margin-top:22px;padding-top:16px}
+.food-diary h3{margin-top:0}
+.food-diary-meal{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.food-diary-meal summary{font-weight:650;cursor:pointer;overflow-wrap:anywhere}
+.food-diary-item{border-top:1px solid var(--line);padding:12px 0}
+.food-diary-item h4{margin:0 0 4px;overflow-wrap:anywhere}
+.food-diary-item p{margin:0;overflow-wrap:anywhere}
+.food-diary .nutrition-metric strong{overflow-wrap:anywhere;font-size:clamp(16px,4.2vw,21px)}
+.food-diary-nutrients{margin:8px 0}
+.food-diary-nutrients div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.food-diary-nutrients dd{margin:0;font-variant-numeric:tabular-nums}

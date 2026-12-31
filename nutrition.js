@@ -15,6 +15,60 @@
   function date(v){return typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>="1980-01-01"&&v<="2100-12-31"&&Number.isFinite(Date.parse(v))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v}
   function stamp(v){if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(v)||!date(v.slice(0,10))||!Number.isFinite(Date.parse(v)))return null;return new Date(v).toISOString()}
   function bounds(from,to){if(!date(from)||!date(to))fail("Virheellinen ajanjakso.");const n=(Date.parse(to)-Date.parse(from))/86400000+1;if(![7,14,30].includes(n))fail("Sallittu ajanjakso on 7, 14 tai 30 päivää.");return Array.from({length:n},(_,i)=>new Date(Date.parse(from)+i*86400000).toISOString().slice(0,10));}
+  const MEALS={breakfast:"Aamiainen",lunch:"Lounas",dinner:"Päivällinen",snack:"Välipalat/Muut"};
+  function repairLabel(v){
+    // Some reports encode Finnish text as UTF-8 interpreted as Latin-1.
+    if(/[ÃÂ]/.test(v)&&[...v].every(c=>c.charCodeAt(0)<=255)){
+      try{return dec.decode(Uint8Array.from(v,c=>c.charCodeAt(0)))}catch(_){}
+    }
+    return v;
+  }
+  const cleanLabel=v=>typeof v==="string"?v.replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,512):"";
+  function mealKey(v){
+    const t=repairLabel(v).toLowerCase().replace(/\s+/g,"");
+    const names={aamiainen:"breakfast",breakfast:"breakfast",lounas:"lunch",lunch:"lunch",päivällinen:"dinner",illallinen:"dinner",dinner:"dinner","välipalat/muut":"snack",välipalat:"snack","snacks/other":"snack","snacks/others":"snack",snacks:"snack"};return Object.hasOwn(names,t)?names[t]:null;
+  }
+  function cleanValues(v){
+    const out={};
+    if(obj(v))for(const k of Object.keys(v).sort())if(Object.hasOwn(FIELDS,k)&&typeof v[k]==="number"&&Number.isFinite(v[k])&&v[k]>=0&&v[k]<=1e10)out[k]=v[k];
+    return out;
+  }
+  function amount(label){
+    const m=/(?:^|,\s*)(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)$/i.exec(label.trim());
+    if(!m)return null;
+    const n=Number(m[1].replace(",",".")),unit=m[2].toLowerCase();
+    const value=n*(unit==="kg"||unit==="l"?1000:1);
+    return Number.isFinite(value)&&value>0&&value<=1e7?{value,unit:unit==="g"||unit==="kg"?"g":"ml"}:null;
+  }
+  function cleanDiary(raw){
+    if(!Array.isArray(raw)||raw.length>4)return undefined;
+    const result=[],seen=new Set();
+    for(const m of raw){
+      if(!obj(m)||!Object.hasOwn(MEALS,m.key)||seen.has(m.key)||!Array.isArray(m.foods)||m.foods.length>2000)return undefined;
+      seen.add(m.key);
+      const foods=[];
+      for(const f of m.foods){
+        const name=cleanLabel(f?.name),portion=cleanLabel(f?.portion),nutrients=cleanValues(f?.nutrients);
+        if(!name||!Object.keys(nutrients).length)return undefined;
+        foods.push({name,portion,nutrients});
+      }
+      result.push({key:m.key,nutrients:cleanValues(m.nutrients),foods});
+    }
+    return result.some(m=>m.foods.length)?result:undefined;
+  }
+  function proteinRatio(energy,protein){
+    if(!Number.isFinite(energy)||energy<=0||!Number.isFinite(protein)||protein<0||protein*4>energy)return null;
+    return protein/energy*100;
+  }
+  function density(entries,unit){
+    let energy=0,quantity=0,n=0;
+    for(const f of entries){
+      const a=amount(f.portion),e=f.nutrients.energyKcal;
+      if(a?.unit!==unit||!Number.isFinite(e)||e<0)continue;
+      energy+=e;quantity+=a.value;n++;
+    }
+    return {value:quantity>0?energy/quantity*100:null,quantity:quantity||null,n,total:entries.length};
+  }
   function sanitizeDay(row,fetchedAt){
     if(!obj(row)||!date(row.date)||!Number.isSafeInteger(row.records)||row.records<0||row.records>100000||!obj(row.nutrients)||!stamp(fetchedAt))fail("Virheellinen ravitsemuspäivä.");
     const nutrients={};
@@ -29,6 +83,7 @@
       if(row.records!==1)fail("CSV-päivän yhteenveto on virheellinen.");
       out.method="fatsecret-csv"; // Accept legacy metadata, but never use it as day status.
       if(row.partial===true)out.partial=true;
+      const diary=cleanDiary(row.diary);if(diary)out.diary=diary;
     }
     return out;
   }
@@ -42,7 +97,7 @@
     for(const v of payload.days){const row=sanitizeDay({...v,method:undefined,partial:undefined},payload.fetchedAt);if(!dates.includes(row.date)||seen.has(row.date))fail("Päivämäärä puuttuu tai toistuu.");seen.add(row.date);rows.push(row);}
     return {from:payload.from,to:payload.to,rows:rows.sort((a,b)=>a.date.localeCompare(b.date))};
   }
-  // FatSecret Detailed Report CSV. Only date-level totals; never sum meals or food rows.
+  // FatSecret Detailed Report CSV. Day totals authoritative; meal/food details separate.
   const CSV_FIELDS=Object.freeze({
     "cal(kcal)":"energyKcal","rasva(g)":"fatG","tneet(g)":"saturatedFatG","hh(g)":"carbohydrateG","kuitu(g)":"fiberG",
     "sok.(g)":"sugarG","prot(g)":"proteinG","nat.(mg)":"sodiumMg","kol.(mg)":"cholesterolMg","kalium(mg)":"potassiumMg",
@@ -100,13 +155,30 @@
     if(!date(today)||!stamp(now))fail("Virheellinen tuontipäivä.");
     const input=csvRows(text);
     if(!input.some(r=>/^#\s*Food Diary Report\s*-\s*Detailed Report$/i.test(decodeCell(r[0]))))fail("Valitse FatSecretin yksityiskohtainen Food Diary Report -CSV.");
-    let details=false,header=null,seen=new Map(),empty=0;
+    let details=false,header=null,seen=new Map(),empty=0,dayItem=null,meals=[],meal=null,lastFood=null;
+    function finishDay(){
+      if(dayItem){
+        const diary=cleanDiary(meals);
+        if(diary){
+          if(dayItem.diary&&JSON.stringify(dayItem.diary)!==JSON.stringify(diary))fail("CSV-raportissa on ristiriitaisia ruokapäiväkirjoja samalle päivälle.");
+          dayItem.diary=diary;
+        }
+      }
+      dayItem=null;meals=[];meal=null;lastFood=null;
+    }
+    function rowValues(row){
+      if(row.length!==header.length)return null;
+      const out={};
+      try{for(let j=1;j<header.length;j++){if(!header[j])continue;const v=csvNumber(row[j]);if(v!==null)out[header[j]]=v;}}catch(_){return null}
+      return out;
+    }
     for(const row of input){
       const label=decodeCell(row[0]||"");
-      if(/^#\s*Report Details$/i.test(label)){details=true;header=null;continue;}
+      if(/^#\s*Report Details$/i.test(label)){finishDay();details=true;header=null;continue;}
       if(!details)continue;
-      if(/^#\s*(?:Period Summary|Summary|Report Summary)$/i.test(label)){details=false;header=null;continue;}
+      if(/^#\s*(?:Period Summary|Summary|Report Summary)$/i.test(label)){finishDay();details=false;header=null;continue;}
       if(/^(päivämäärä|date)$/i.test(label)){
+        finishDay();
         header=row.map((c,i)=>{const k=decodeCell(c).toLowerCase().replace(/\s+/g,"");return i!==0&&Object.hasOwn(CSV_FIELDS,k)?CSV_FIELDS[k]:null;});
         const cols=header.filter(Boolean);
         if(new Set(cols).size!==cols.length||!cols.includes("energyKcal")||cols.length<4)fail("FatSecretin ravitsemussarakkeita ei tunnistettu.");
@@ -116,17 +188,32 @@
       const d=csvDate(label);
       if(!d){
         if(/^(?:sunnuntai|maanantai|tiistai|keskiviikko|torstai|perjantai|lauantai|sunday|monday|tuesday|wednesday|thursday|friday|saturday),/i.test(label))fail("Päivämäärän muotoa ei tunnistettu.");
+        if(!dayItem||!label)continue;
+        if(/^(?:yhteensä|total|totals|grand total)$/i.test(repairLabel(label))||label.startsWith("#")){finishDay();continue;}
+        const key=mealKey(label),values=rowValues(row);
+        if(key){
+          lastFood=null;
+          if(meals.some(m=>m.key===key))fail("CSV-raportissa on toistuvia aterioita samalle päivälle.");
+          meal={key,nutrients:values||{},foods:[]};meals.push(meal);
+        }else if(meal&&values&&Object.keys(values).length){
+          lastFood={name:cleanLabel(repairLabel(label)),portion:"",nutrients:values};
+          meal.foods.push(lastFood);
+        }else if(meal&&lastFood&&values&&Object.keys(values).length===0){
+          lastFood.portion=cleanLabel(repairLabel(label));lastFood=null;
+        }else lastFood=null;
         continue;
       }
+      finishDay();
       if(d>today)fail("CSV-tiedosto sisältää tulevan päivämäärän.");
       if(row.length!==header.length)fail("FatSecretin päiväyhteenvedon sarakemäärä ei täsmää.");
       const nutrients={};
       for(let j=1;j<header.length;j++){if(!header[j])continue;const v=csvNumber(row[j]);if(v!==null)nutrients[header[j]]={sum:v,count:1};}
       const item=Object.values(nutrients).some(v=>v.sum>0)?sanitizeDay({date:d,records:1,nutrients,method:"fatsecret-csv"},now):null;
       // Exact repeated daily summaries are harmless; differing ones are ambiguous.
-      if(seen.has(d)){const prev=seen.get(d);if((prev===null)!==(item===null)||(item&&comparable(prev)!==comparable(item)))fail("CSV-raportissa on ristiriitaisia yhteenvetoja samalle päivälle.");continue;}
-      seen.set(d,item);if(!item)empty++;
+      if(seen.has(d)){const prev=seen.get(d);if((prev===null)!==(item===null)||(item&&comparable(prev)!==comparable(item)))fail("CSV-raportissa on ristiriitaisia yhteenvetoja samalle päivälle.");dayItem=prev;continue;}
+      seen.set(d,item);dayItem=item;if(!item)empty++;
     }
+    finishDay();
     if(!seen.size)fail("CSV-raportista ei löytynyt päiväyhteenvetoja. Valitse yksityiskohtainen raportti.");
     const dates=[...seen.keys()].sort(),rows=[...seen.values()].filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date));
     return {from:dates[0],to:dates.at(-1),rows,empty,dayCount:dates.length,method:"fatsecret-csv"};
@@ -148,9 +235,9 @@
       // A successful empty read may reflect a delayed source sync. Preserve old data.
       if(!r.records){stats.empty++;continue;}
       if(old&&r.fetchedAt<old.fetchedAt){stats.older++;continue;}
-      if(old&&r.fetchedAt===old.fetchedAt&&comparable(r)!==comparable(old)){stats.conflicts++;continue;}
+      if(old&&r.fetchedAt===old.fetchedAt&&(comparable(r)!==comparable(old)||(r.diary&&old.diary&&JSON.stringify(r.diary)!==JSON.stringify(old.diary)))){stats.conflicts++;continue;}
       if(!old)stats.added++;
-      else if(comparable(r)!==comparable(old))stats.changed++;
+      else if(comparable(r)!==comparable(old)||(r.diary&&JSON.stringify(r.diary)!==JSON.stringify(old.diary)))stats.changed++;
       else {stats.unchanged++;if(r.fetchedAt===old.fetchedAt||r.method==="fatsecret-csv")continue;stats.refreshed++;}
       map.set(r.key,r);
     }
@@ -173,6 +260,6 @@
     catch(_){fail("Siirtosalasana on väärä tai tiedosto on muuttunut.");}
     try{return JSON.parse(dec.decode(plain));}catch(_){fail("Salattu sisältö ei ole kelvollista JSONia.");}finally{plain.fill(0)}
   }
-  const api={FORMAT,VERSION,ITERATIONS,SOURCE,PAYLOAD,MAX_FILE,FIELDS,LABELS,parse,parseCSV,records,merge,passwordOk,decrypt};
+  const api={FORMAT,VERSION,ITERATIONS,SOURCE,PAYLOAD,MAX_FILE,FIELDS,LABELS,MEALS,amount,proteinRatio,density,parse,parseCSV,records,merge,passwordOk,decrypt};
   if(typeof module!=="undefined")module.exports=api;else root.PolarNutrition=api;
 })(typeof window!=="undefined"?window:globalThis);

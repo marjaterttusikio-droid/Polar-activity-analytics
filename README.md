@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.15.4
+# Polar Activity Analytics 2.15.6
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.4. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.6. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,34 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.4.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.6.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.15.6 – ruokapäiväkirja
+
+- Ravitsemuksen nykyisten tietojen alle lisätään päivä- ja ateriakohtaiset
+  proteiini-energiasuhteet sekä grammoina ja millilitroina kirjattujen
+  elintarvikkeiden määrät ja paino- tai tilavuuspohjainen energiatiheys.
+- Yksittäisille elintarvikkeille näytetään annos, kirjatut ravintoaineet
+  ja sovitut BMI-värisävyt (EU:n proteiiniluokat ja energiatiheysluokat).
+  Värit kuvaavat koostumusta eivätkä ruokavalion riittävyyttä.
+- Päivätason summat luetaan edelleen CSV:n päiväyhteenvedosta.
+  Ateria- ja elintarvikerivit eivät monista niitä.
+- Tiedot tallennetaan nykyisen salatun ravitsemuspäivän yhteydessä.
+  Vanhempi päivä ilman ruokapäiväkirjaa toimii edelleen; tuo CSV
+  uudestaan, jos tarvitset elintarviketiedot myös historialle.
+  Samat päiväsummat eivät estä uusien yksityiskohtien tallentamista.
+- Energiatiheys lasketaan tunnetuilta määriltä; grammoja ja millilitroja
+  ei yhdistetä. Ruokapäiväkirjan yksityiskohdat kasvattavat salattua
+  tietokantaa. Ei uusia rajapintoja tai automaattista hakua.
+- Aiemmat kuvaajat säilyvät ennallaan.
+
+## Uutta 2.15.5 – aktiivisuusprosentin vertailuväri
+
+- Päiväyhteenvedon aktiivisuusprosentin taustaväri perustuu näytettyyn
+  kokonaislukuun. Esimerkiksi 149,79 % näkyy arvona 150 %, joka saavuttaa
+  asetetun 150 %:n tavoitteen. Puuttuva arvo pysyy neutraalina.
+- Tarkka arvo, tavoite, muut vertailuvärit, tietokanta ja raportit säilyvät.
 
 ## Uutta 2.15.4 – ravitsemuksen päivän merkintä
 

@@ -705,7 +705,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.8: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.9: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -715,7 +715,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.8: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.9: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 function clearNutritionImport(){
@@ -1288,11 +1288,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.8).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.9).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.8 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.9 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1465,38 +1465,63 @@ function densityClass(value){
 function foodDiaryMetric(label,value,unit,classification,note=""){
   return '<div class="nutrition-metric"'+(classification?' style="background-color:'+classification.color+'"':'')+'><small>'+escapeHtml(label)+'</small><strong>'+escapeHtml(display(value,unit))+'</strong>'+(classification?'<small>'+escapeHtml(classification.label)+'</small>':'')+(note?'<small>'+escapeHtml(note)+'</small>':'')+'</div>';
 }
-// Combine only identical product names with compatible, explicit quantities
-// and identical sets of nutrient fields. Never change the stored diary.
+// One display entry per exact product name. Every source record contributes
+// once; incompatible quantities and incomplete nutrient fields stay explicit.
 function dailyFoodEntries(diary){
-  const entries=[],groups=new Map();
+  const groups=new Map();
   for(const meal of diary||[])for(const f of meal.foods){
-    const amount=N.amount(f.portion),keys=Object.keys(f.nutrients).sort();
-    const key=amount?JSON.stringify([f.name,amount.unit,keys]):null;
-    const existing=key===null?null:groups.get(key);
-    if(existing){
-      existing.amount.value+=amount.value;
-      for(const k of keys)existing.nutrients[k]+=f.nutrients[k];
-      existing.count++;
-    }else{
-      const entry={name:f.name,portion:f.portion,nutrients:{...f.nutrients},amount,count:1};
-      entries.push(entry);if(key!==null)groups.set(key,entry);
-    }
+    const a=N.amount(f.portion)||N.estimatedAmount(f.name,f.portion);
+    let g=groups.get(f.name);
+    if(!g){g={name:f.name,parts:[],sums:{},counts:{}};groups.set(f.name,g);}
+    g.parts.push({portion:f.portion,amount:a});
+    for(const [k,v] of Object.entries(f.nutrients)){g.sums[k]=(g.sums[k]||0)+v;g.counts[k]=(g.counts[k]||0)+1;}
   }
-  return entries;
+  return [...groups.values()].map(g=>{
+    const count=g.parts.length,nutrients={},partial={};
+    for(const [k,v] of Object.entries(g.sums)){
+      if(g.counts[k]===count)nutrients[k]=v;
+      else partial[k]={sum:v,count:g.counts[k]};
+    }
+    const first=g.parts[0].amount,compatible=first&&g.parts.every(p=>p.amount?.unit===first.unit);
+    const estimated=g.parts.some(p=>p.amount?.estimated),allEstimated=g.parts.every(p=>p.amount?.estimated);
+    const amount=compatible?{value:g.parts.reduce((n,p)=>n+p.amount.value,0),unit:first.unit,estimated}:null;
+    const pieces=allEstimated?g.parts.reduce((n,p)=>n+p.amount.pieces,0):null;
+    let portion;
+    if(count===1&&!estimated)portion=g.parts[0].portion||"Määrä tuntematon";
+    else if(amount)portion=(count===1&&estimated?g.parts[0].portion+" · ":pieces!==null?display(pieces,"kpl")+" · ":"")+display(amount.value,amount.unit)+(count>1?" · "+count+" kirjausta":"");
+    else {
+      const byUnit=new Map(),unresolved=new Map();let pieceCount=0;
+      for(const p of g.parts){
+        if(p.amount){byUnit.set(p.amount.unit,(byUnit.get(p.amount.unit)||0)+p.amount.value);continue;}
+        const t=p.portion||"Määrä tuntematon",m=/^(\d+(?:[.,]\d+)?)\s*(?:kpl|kappale|kappaletta|pcs|piece|pieces)$/i.exec(t);
+        if(m){pieceCount+=Number(m[1].replace(",","."));continue;}
+        unresolved.set(t,(unresolved.get(t)||0)+1);
+      }
+      const labels=[...byUnit].map(([u,n])=>display(n,u));
+      if(pieceCount>0)labels.push(display(pieceCount,"kpl"));
+      for(const [t,n] of unresolved)labels.push(n===1?t:n+" × ("+t+")");
+      portion=labels.join(" + ")+" · "+count+" kirjausta";
+    }
+    return {name:g.name,portion,nutrients,partial,amount,count,estimated};
+  });
 }
 function foodDiaryHtml(row){
   const foods=dailyFoodEntries(row.diary);
   const items=foods.map(f=>{
     const a=f.amount,e=f.nutrients.energyKcal,r=N.proteinRatio(e,f.nutrients.proteinG),d=a&&Number.isFinite(e)?e/a.value*100:null;
     const unit=a?.unit||"g";
-    const portion=f.count>1?display(a.value,a.unit)+" · "+f.count+" kirjausta":f.portion||"Määrä tuntematon";
-    const detail=Object.keys(f.nutrients).filter(k=>N.LABELS[k]&&k!=="energyKcal"&&k!=="proteinG").map(k=>'<div><dt>'+escapeHtml(N.LABELS[k])+'</dt><dd>'+escapeHtml(display(f.nutrients[k],N.FIELDS[k]))+'</dd></div>').join("");
+    const portion=f.portion;
+    const detail=[...new Set([...Object.keys(f.nutrients),...Object.keys(f.partial)])].filter(k=>N.LABELS[k]&&k!=="energyKcal"&&k!=="proteinG").map(k=>{
+      const p=f.partial[k],v=p?display(p.sum,N.FIELDS[k])+" ("+p.count+"/"+f.count+" kirjausta)":display(f.nutrients[k],N.FIELDS[k]);
+      return '<div><dt>'+escapeHtml(N.LABELS[k])+'</dt><dd>'+escapeHtml(v)+'</dd></div>';
+    }).join("");
     return '<article class="food-diary-item"><h4>'+escapeHtml(f.name)+'</h4><p class="muted">'+escapeHtml(portion)+' · '+escapeHtml(display(e,"kcal"))+' · Proteiini '+escapeHtml(display(f.nutrients.proteinG,"g"))+'</p>'+
-      '<div class="nutrition-grid">'+foodDiaryMetric("Proteiini-energiasuhde",r,"g/100 kcal",proteinClass(r))+foodDiaryMetric("Energiatiheys",d,"kcal/100 "+unit,unit==="g"?densityClass(d):null)+'</div>'+
+      '<div class="nutrition-grid">'+foodDiaryMetric("Proteiini-energiasuhde",r,"g/100 kcal",proteinClass(r))+foodDiaryMetric("Energiatiheys",d,"kcal/100 "+unit,unit==="g"?densityClass(d):null,f.estimated?"Arvioitu annospaino":"")+'</div>'+
+      ((Object.keys(f.partial).length)?'<p class="fineprint">Osa ravintoainetiedoista puuttuu. Vajaat summat merkitään kattavuudella.</p>':'')+
       (detail?'<details><summary>Muut kirjatut ravintoaineet</summary><dl class="food-diary-nutrients">'+detail+'</dl></details>':'')+'</article>';
   }).join("");
   return '<section class="food-diary"><h3>Ruokapäiväkirja</h3>'+
-    (foods.length?items+'<p class="fineprint">Saman nimiset tuotteet yhdistetään, kun määrän yksikkö ja ravintoainetiedot vastaavat toisiaan. Energiatiheys lasketaan vain tunnetusta energiasta ja määrästä. Jos annokselle on ilmoitettu molemmat yksiköt, käytetään grammoja.</p>':
+    (foods.length?items+'<p class="fineprint">Saman nimiset tuotteet yhdistetään päivän aikana. Energiatiheys lasketaan, kun kaikilla kirjauksilla on energia ja yhteensopiva määrä. Banaanin ja keitetyn kananmunan kappalepainot ovat arvioita, jos grammapaino puuttuu. Jos annokselle on ilmoitettu molemmat yksiköt, käytetään grammoja.</p>':
       '<p class="muted">Elintarviketietoja ei ole tallennettu tältä päivältä. Tuo FatSecretin yksityiskohtainen CSV uudelleen nähdäksesi elintarvikkeet.</p>')+
     '<p class="fineprint">Värit kuvaavat elintarvikkeen koostumusta, eivät terveellisyyttä tai ruokavalion riittävyyttä. Proteiiniluokat: EU 1924/2006 (12 ja 20 E%). Energiatiheyden luokat: Rolls ja Barnett (60, 150 ja 400 kcal/100 g). — = ei tietoa.</p></section>';
 }

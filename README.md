@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.15.8
+# Polar Activity Analytics 2.15.9
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.8. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.9. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,22 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.8.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.9.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.15.9 – kappalemäärät ja annospainoarviot
+
+- Banaani: pieni 101 g, keskikokoinen 118 g, suuri 136 g (Health Canada CNF
+  1704). Keitetty kananmuna: pieni 37 g, keskikokoinen 44 g, suuri 50 g
+  (FatSecretin yleisen keitetyn kananmunan annoskokojen mukaiset arviot).
+  Painot ovat kuorittuja syötäviä osuuksia. Tunnettu paino tai tilavuus
+  syrjäyttää arvion. Tuntemattomasta koosta ei arvata painoa.
+- Samannimiset elintarvikkeet yhdistetään yhteen päiväkohtaiseen korttiin.
+  Eri yksiköt pidetään erillisinä määrinä; jos kaikkien määrät eivät ole
+  yhteensopivia, energiatiheys jätetään näyttämättä. Puuttuvat ravinto-
+  aineet eivät muutu nolliksi eikä vajaita summia esitetä täydellisinä.
+- Alkuperäiset kirjaukset sekä päiväkohtaiset ravintoainesummat säilyvät
+  ennallaan. Uudelleentuontia ei tarvita.
 
 ## Uutta 2.15.8 – tiiviimpi ravitsemusnäkymä
 

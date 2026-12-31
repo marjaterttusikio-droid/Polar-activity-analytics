@@ -1,5 +1,5 @@
-const CACHE="polar-activity-shell-v2.15.8";
-const ASSETS=["./","./index.html","./styles.css?v=2.15.8","./app.js?v=2.15.8","./reports.js?v=2.15.8","./vault.js?v=2.15.8","./polar-import.js?v=2.15.8","./v4.js?v=2.15.8","./nutrition.js?v=2.15.8","./manifest.webmanifest","./icon.svg"];
+const CACHE="polar-activity-shell-v2.15.9";
+const ASSETS=["./","./index.html","./styles.css?v=2.15.9","./app.js?v=2.15.9","./reports.js?v=2.15.9","./vault.js?v=2.15.9","./polar-import.js?v=2.15.9","./v4.js?v=2.15.9","./nutrition.js?v=2.15.9","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(p=>new Request(new URL(p,self.registration.scope),{cache:"reload"})))).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("polar-activity-shell-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{

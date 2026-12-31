@@ -44,6 +44,20 @@
     const value=n*(unit==="kg"||unit==="l"?1000:1);
     return Number.isFinite(value)&&value>0&&value<=1e7?{value,unit:unit==="g"||unit==="kg"?"g":"ml"}:null;
   }
+  // Edible portion reference weights: Health Canada CNF 1704 (banana),
+  // FatSecret generic boiled egg servings (37, 44, 50 g). Only exact
+  // generic food names and explicit small/medium/large portions qualify.
+  function estimatedAmount(name,label){
+    const food=String(name).trim().toLowerCase(),t=String(label).trim().toLowerCase();
+    const banana=/^(banaani|banaanit|banana|bananas)$/.test(food);
+    const egg=/^(keitetty kananmuna|keitetyt kananmunat|boiled egg|boiled eggs|hard-boiled egg|hard-boiled eggs|hard boiled egg|hard boiled eggs)$/.test(food);
+    if(!banana&&!egg)return null;
+    const m=/^(\d+(?:[.,]\d+)?)\s+(pieni|pientä|pienikokoinen|pienikokoista|keskikokoinen|keskikokoista|suuri|suurta|iso|isoa|suurikokoinen|suurikokoista|isokokoinen|isokokoista|small|medium|large)(?:\s+(?:kpl|banaani|banaania|banana|bananas|kananmuna|kananmunaa|egg|eggs))?(?:\s*\((?:pituus\s+)?\d+(?:[.,]\d+)?\s*cm\s*[-–—]\s*\d+(?:[.,]\d+)?\s*cm(?:\s+long)?\))?$/.exec(t);
+    if(!m||egg&&t.includes("("))return null;
+    const size=/^(pieni|pientä|pienikokoinen|pienikokoista|small)$/.test(m[2])?0:/^(keskikokoinen|keskikokoista|medium)$/.test(m[2])?1:2;
+    const pieces=Number(m[1].replace(",",".")),value=pieces*(banana?[101,118,136]:[37,44,50])[size];
+    return Number.isFinite(value)&&value>0&&value<=1e7?{value,unit:"g",estimated:true,pieces}:null;
+  }
   function cleanDiary(raw){
     if(!Array.isArray(raw)||raw.length>4)return undefined;
     const result=[],seen=new Set();
@@ -266,6 +280,6 @@
     catch(_){fail("Siirtosalasana on väärä tai tiedosto on muuttunut.");}
     try{return JSON.parse(dec.decode(plain));}catch(_){fail("Salattu sisältö ei ole kelvollista JSONia.");}finally{plain.fill(0)}
   }
-  const api={FORMAT,VERSION,ITERATIONS,SOURCE,PAYLOAD,MAX_FILE,FIELDS,LABELS,MEALS,amount,proteinRatio,density,parse,parseCSV,records,merge,passwordOk,decrypt};
+  const api={FORMAT,VERSION,ITERATIONS,SOURCE,PAYLOAD,MAX_FILE,FIELDS,LABELS,MEALS,amount,estimatedAmount,proteinRatio,density,parse,parseCSV,records,merge,passwordOk,decrypt};
   if(typeof module!=="undefined")module.exports=api;else root.PolarNutrition=api;
 })(typeof window!=="undefined"?window:globalThis);

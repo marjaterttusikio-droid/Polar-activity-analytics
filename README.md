@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.15.7
+# Polar Activity Analytics 2.15.8
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.7. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.8. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,21 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.7.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.8.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.15.8 – tiiviimpi ravitsemusnäkymä
+
+- Muut ravintoaineet näytetään mobiiliin sopivana taulukkona. Viitearvojen
+  valinta toimii kuten aiemmin.
+- Ruokapäiväkirja on yksi päiväkohtainen elintarvikeluettelo ilman
+  ateriaotsikoita tai päivä- ja ateriakohtaisia suhde- ja tiheyslaatikoita.
+- Saman nimiset tuotteet yhdistetään näkymässä vain, jos määrän yksikkö
+  ja saatavilla olevat ravintoainesarakkeet täsmäävät. Epäselvät määrät
+  säilyvät erillisinä. Alkuperäisiä tallennettuja kirjauksia ei muuteta.
+- Elintarvikkeiden proteiini-energiasuhteesta näytetään g/100 kcal ilman
+  E%-lukemaa. Väriluokittelu, energiatiheys ja muut tiedot säilyvät.
+- Aiemmin tuotuja CSV-aineistoja ei tarvitse tuoda tämän muutoksen vuoksi uudelleen.
 
 ## Uutta 2.15.7 – FatSecretin annosmäärät
 

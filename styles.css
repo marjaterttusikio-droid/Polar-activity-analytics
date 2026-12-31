@@ -341,8 +341,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 .food-diary{border-top:1px solid var(--line);margin-top:22px;padding-top:16px}
 .food-diary h3{margin-top:0}
-.food-diary-meal{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
-.food-diary-meal summary{font-weight:650;cursor:pointer;overflow-wrap:anywhere}
 .food-diary-item{border-top:1px solid var(--line);padding:12px 0}
 .food-diary-item h4{margin:0 0 4px;overflow-wrap:anywhere}
 .food-diary-item p{margin:0;overflow-wrap:anywhere}
@@ -350,3 +348,18 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .food-diary-nutrients{margin:8px 0}
 .food-diary-nutrients div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
 .food-diary-nutrients dd{margin:0;font-variant-numeric:tabular-nums}
+
+/* 2.15.8 – compact daily nutrient table; no horizontal scrolling. */
+.nutrition-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.35;margin:8px 0 12px}
+.nutrition-table th,.nutrition-table td{padding:9px 5px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.nutrition-table thead th{background:#eff4f7;color:#536578;font-size:12px;font-weight:650}
+.nutrition-table th:first-child{width:34%}
+.nutrition-table th:nth-child(2){width:27%}
+.nutrition-table th:last-child:not(:nth-child(2)){width:39%}
+.nutrition-table tbody th{font-weight:600}
+.nutrition-table td strong{font-variant-numeric:tabular-nums}
+.nutrition-table td small{display:block;color:#536578;font-size:12px;margin-top:3px}
+.nutrition-table-ref{color:#536578;font-size:12px}
+.nutrition-table thead th:last-child:nth-child(2){width:66%}
+.food-diary-item:first-of-type{border-top:0;padding-top:4px}
+.food-diary-item details summary{font-weight:650;cursor:pointer;overflow-wrap:anywhere}

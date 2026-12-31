@@ -34,7 +34,11 @@
     return out;
   }
   function amount(label){
-    const m=/(?:^|,\s*)(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)$/i.exec(label.trim());
+    // If the same portion explicitly includes mass and volume, prefer mass.
+    // Do not count the same energy twice in the separate density summaries.
+    const t=label.trim();
+    const m=/(?:^|,\s*)(\d+(?:[.,]\d+)?)\s*(kg|g)\s*,\s*\d+(?:[.,]\d+)?\s*(?:ml|l)$/i.exec(t)
+      ||/(?:^|,\s*)(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)$/i.exec(t);
     if(!m)return null;
     const n=Number(m[1].replace(",",".")),unit=m[2].toLowerCase();
     const value=n*(unit==="kg"||unit==="l"?1000:1);
@@ -198,7 +202,9 @@
         }else if(meal&&values&&Object.keys(values).length){
           lastFood={name:cleanLabel(repairLabel(label)),portion:"",nutrients:values};
           meal.foods.push(lastFood);
-        }else if(meal&&lastFood&&values&&Object.keys(values).length===0){
+        }else if(meal&&lastFood&&((values&&Object.keys(values).length===0)||row.length===1)){
+          // FatSecret exports portions either as a lone CSV cell or as a
+          // padded row with empty nutrient columns. Preserve the actual text.
           lastFood.portion=cleanLabel(repairLabel(label));lastFood=null;
         }else lastFood=null;
         continue;

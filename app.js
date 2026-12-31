@@ -705,7 +705,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.6: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.7: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -715,7 +715,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.6: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.7: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 function clearNutritionImport(){
@@ -1288,11 +1288,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.6).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.7).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.6 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.7 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1491,7 +1491,7 @@ function foodDiaryHtml(row){
       }).join("")+'</details>';
   }).join("");
   return '<section class="food-diary"><h3>Ruokapäiväkirja</h3><div class="nutrition-grid">'+diaryRatioMetric(dayRatio)+(foods.length?diaryDensityMetric(foods,"g")+diaryDensityMetric(foods,"ml"):'')+'</div>'+
-    (foods.length?'<p class="fineprint">Energiatiheys lasketaan vain kirjauksista, joissa energia ja määrä tunnetaan. Grammoina ja millilitroina kirjatut tuotteet pidetään erillään; grammoina kirjattu tuote voi olla myös juoma. Määrät eivät välttämättä kata koko päivää. </p>'+mealHtml:
+    (foods.length?'<p class="fineprint">Energiatiheys lasketaan vain kirjauksista, joissa energia ja määrä tunnetaan. Grammoina ja millilitroina kirjatut tuotteet pidetään erillään; grammoina kirjattu tuote voi olla myös juoma. Jos annokselle on ilmoitettu molemmat, käytetään grammoja. Määrät eivät välttämättä kata koko päivää. </p>'+mealHtml:
       '<p class="muted">Elintarviketietoja ei ole tallennettu tältä päivältä. Tuo FatSecretin yksityiskohtainen CSV uudelleen nähdäksesi ateriat ja elintarvikkeet.</p>')+
     '<p class="fineprint">Värit kuvaavat elintarvikkeen koostumusta, eivät terveellisyyttä tai ruokavalion riittävyyttä. Proteiiniluokat: EU 1924/2006 (12 ja 20 E%). Energiatiheyden luokat: Rolls ja Barnett (60, 150 ja 400 kcal/100 g). — = ei tietoa.</p></section>';
 }

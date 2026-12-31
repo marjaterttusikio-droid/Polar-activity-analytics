@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.15.9
+# Polar Activity Analytics 2.16.0
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.9. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.16.0. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,19 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.9.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.16.0.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.16.0 – energiatiheyden viisi luokkaa
+
+- Sovelluksen oma kuvaileva luokitus (kcal/100 g): alle 100 hyvin pieni
+  (sininen), 100–alle 150 kohtuullinen (vihreä), 150–alle 300 suuri
+  (keltainen), 300–alle 500 hyvin suuri (oranssi), 500 tai yli erittäin
+  suuri (punainen, BMI-paletin punainen). Luokitus käyttää tarkkaa arvoa.
+- Luokitus ei kuvaa elintarvikkeen terveellisyyttä tai ruokavalion
+  riittävyyttä. Tilavuuspohjainen energiatiheys pysyy neutraalina.
+- Laskentakaava, proteiiniluokat, annospainoarviot, tietokanta ja muut
+  toiminnot säilyvät ennallaan. CSV-tietoja ei tarvitse tuoda uudelleen.
 
 ## Uutta 2.15.9 – kappalemäärät ja annospainoarviot
 

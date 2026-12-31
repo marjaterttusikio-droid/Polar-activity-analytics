@@ -705,7 +705,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.9: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.16.0: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -715,7 +715,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.15.9: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.16.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 function clearNutritionImport(){
@@ -1288,11 +1288,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.15.9).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.16.0).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.15.9 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.16.0 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1458,9 +1458,11 @@ function proteinClass(ratio){
   return ratio<3?{label:"Pienempi proteiinin energiaosuus",color:B.bmiBands[0].color}:ratio<5?{label:"Proteiinin lähde",color:B.bmiBands[2].color}:{label:"Runsasproteiininen",color:B.bmiBands[1].color};
 }
 function densityClass(value){
-  if(!Number.isFinite(value))return null;
-  const i=value<60?0:value<150?1:value<400?2:3;
-  return {label:["Erittäin pieni energiatiheys","Pieni energiatiheys","Kohtalainen energiatiheys","Suuri energiatiheys"][i],color:B.bmiBands[i].color};
+  if(!Number.isFinite(value)||value<0)return null;
+  // Custom descriptive classes for mass-based energy density (kcal/100 g).
+  // Reuse the established BMI palette, with its red shade for the fifth class.
+  const i=value<100?0:value<150?1:value<300?2:value<500?3:4;
+  return {label:["Hyvin pieni energiatiheys","Kohtuullinen energiatiheys","Suuri energiatiheys","Hyvin suuri energiatiheys","Erittäin suuri energiatiheys"][i],color:B.bmiBands[[0,1,2,3,5][i]].color};
 }
 function foodDiaryMetric(label,value,unit,classification,note=""){
   return '<div class="nutrition-metric"'+(classification?' style="background-color:'+classification.color+'"':'')+'><small>'+escapeHtml(label)+'</small><strong>'+escapeHtml(display(value,unit))+'</strong>'+(classification?'<small>'+escapeHtml(classification.label)+'</small>':'')+(note?'<small>'+escapeHtml(note)+'</small>':'')+'</div>';
@@ -1523,7 +1525,7 @@ function foodDiaryHtml(row){
   return '<section class="food-diary"><h3>Ruokapäiväkirja</h3>'+
     (foods.length?items+'<p class="fineprint">Saman nimiset tuotteet yhdistetään päivän aikana. Energiatiheys lasketaan, kun kaikilla kirjauksilla on energia ja yhteensopiva määrä. Banaanin ja keitetyn kananmunan kappalepainot ovat arvioita, jos grammapaino puuttuu. Jos annokselle on ilmoitettu molemmat yksiköt, käytetään grammoja.</p>':
       '<p class="muted">Elintarviketietoja ei ole tallennettu tältä päivältä. Tuo FatSecretin yksityiskohtainen CSV uudelleen nähdäksesi elintarvikkeet.</p>')+
-    '<p class="fineprint">Värit kuvaavat elintarvikkeen koostumusta, eivät terveellisyyttä tai ruokavalion riittävyyttä. Proteiiniluokat: EU 1924/2006 (12 ja 20 E%). Energiatiheyden luokat: Rolls ja Barnett (60, 150 ja 400 kcal/100 g). — = ei tietoa.</p></section>';
+    '<p class="fineprint">Värit kuvaavat elintarvikkeen koostumusta, eivät terveellisyyttä tai ruokavalion riittävyyttä. Proteiiniluokat: EU 1924/2006 (12 ja 20 E%). Energiatiheys (kcal/100 g), sovelluksen oma kuvaileva luokitus: alle 100 hyvin pieni, 100–alle 150 kohtuullinen, 150–alle 300 suuri, 300–alle 500 hyvin suuri, 500 tai yli erittäin suuri. Tilavuuspohjaista energiatiheyttä ei väriluokitella. — = ei tietoa.</p></section>';
 }
 function renderNutritionBrowser(){
   const rows=nutritionRows();let i=rows.findIndex(r=>r.date===nutritionSelected);if(i<0)i=0;

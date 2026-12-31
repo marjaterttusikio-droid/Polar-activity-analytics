@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.15.3
+# Polar Activity Analytics 2.15.4
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.3. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.15.4. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,20 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.3.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.15.4.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.15.4 – ravitsemuksen päivän merkintä
+
+- Vain kuluvan päivän ravitsemustiedoissa näytetään päivän tunniste.
+  Tila päätellään aina valitusta päivämäärästä ja nykyisestä päivämäärästä.
+- Vanhat Kesken-merkinnät eivät enää vaikuta päiväyhteenvetoon,
+  ravitsemusnäkymään, kuvaajiin tai tiedontuonnin kattavuusraporttiin.
+  Aikaisempi päivä ei silti tarkoita varmennettua täydellistä ruokapäiväkirjaa.
+- Uusi CSV-tuonti ei tallenna keskeneräisyystietoa. Vanha tieto
+  hyväksytään yhteensopivuuden vuoksi. Ei tietokantamuutosta tai uutta tuontia.
+- Nykyisen päivän energian vertailuväri säilyy neutraalina.
+  Aikaisempien päivien vertailu käyttää samoja sääntöjä kuin muutoin.
 
 ## Uutta 2.15.3 – yhtenäinen ajallinen navigointi
 

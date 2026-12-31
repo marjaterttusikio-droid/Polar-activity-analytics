@@ -27,7 +27,8 @@
     const out={key:"nutrition-"+row.date,date:row.date,source:SOURCE,fetchedAt:stamp(fetchedAt),records:row.records,nutrients};
     if(row.method==="fatsecret-csv"){
       if(row.records!==1)fail("CSV-päivän yhteenveto on virheellinen.");
-      out.method="fatsecret-csv";if(row.partial===true)out.partial=true;
+      out.method="fatsecret-csv"; // Accept legacy metadata, but never use it as day status.
+      if(row.partial===true)out.partial=true;
     }
     return out;
   }
@@ -121,7 +122,7 @@
       if(row.length!==header.length)fail("FatSecretin päiväyhteenvedon sarakemäärä ei täsmää.");
       const nutrients={};
       for(let j=1;j<header.length;j++){if(!header[j])continue;const v=csvNumber(row[j]);if(v!==null)nutrients[header[j]]={sum:v,count:1};}
-      const item=Object.values(nutrients).some(v=>v.sum>0)?sanitizeDay({date:d,records:1,nutrients,method:"fatsecret-csv",partial:d===today},now):null;
+      const item=Object.values(nutrients).some(v=>v.sum>0)?sanitizeDay({date:d,records:1,nutrients,method:"fatsecret-csv"},now):null;
       // Exact repeated daily summaries are harmless; differing ones are ambiguous.
       if(seen.has(d)){const prev=seen.get(d);if((prev===null)!==(item===null)||(item&&comparable(prev)!==comparable(item)))fail("CSV-raportissa on ristiriitaisia yhteenvetoja samalle päivälle.");continue;}
       seen.set(d,item);if(!item)empty++;

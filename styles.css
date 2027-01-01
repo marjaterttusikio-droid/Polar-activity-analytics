@@ -363,3 +363,21 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .nutrition-table thead th:last-child:nth-child(2){width:66%}
 .food-diary-item:first-of-type{border-top:0;padding-top:4px}
 .food-diary-item details summary{font-weight:650;cursor:pointer;overflow-wrap:anywhere}
+
+/* 2.16.1: compact annual summary only; native disclosure controls. */
+#summary-year .annual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+#summary-year .annual-metric,#summary-year .annual-body-metric{overflow-wrap:anywhere;gap:4px;box-shadow:none}
+#summary-year .annual-metric strong{font-size:clamp(17px,4.7vw,23px)}
+#summary-year .annual-body-stats{display:grid;gap:3px;border-top:1px solid #53657826;padding-top:8px;margin-top:4px}
+#summary-year .annual-body-stats b{font-size:clamp(14px,4vw,18px);font-variant-numeric:tabular-nums;margin-bottom:3px}
+#summary-year .annual-details{margin-top:7px}
+#summary-year .annual-details>summary{min-height:44px;padding:12px 0;line-height:20px;overflow-wrap:anywhere}
+#summary-year .annual-details>summary:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+#summary-year .annual-details .fineprint{color:#536578;margin:4px 0 8px}
+#summary-year .annual-warning{color:#536578;margin:10px 0 0}
+#summary-year .annual-body-detail{border-top:1px solid var(--line);padding-top:7px}
+#summary-year .annual-body-detail>strong{font-size:13px}
+#summary-year .summary-zone-row{padding:7px 0}
+#summary-year .summary-sport{margin-top:10px}
+@media(max-width:360px){#summary-year .annual-grid{gap:7px}#summary-year .annual-metric,#summary-year .annual-body-metric{padding:9px}}
+#summary-year .annual-more-sports:not([open]) .annual-when-open,#summary-year .annual-more-sports[open] .annual-when-closed{display:none}

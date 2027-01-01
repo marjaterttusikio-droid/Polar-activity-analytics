@@ -705,7 +705,7 @@ $("v4Import").addEventListener("click",async()=>{
     }
     if(session!==current||!deadlineCheck())return;
     const catalogs=parsedFiles.map(p=>p.training?.catalog).filter(Boolean);
-    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.16.0: ei tallennettavia mittauksia.");return}
+    if(!rows.length&&!workoutRows.length&&!catalogs.length){showV4ImportResult(parsedFiles,"V4-tarkistus 2.16.1: ei tallennettavia mittauksia.");return}
     const base=polarMergeBase(current.data),merged=V4.merge(base,rows),training=P.mergeV4Training(merged.data,workoutRows,catalogs);
     const counts="Uusia päiviä: "+merged.added+" · päivitettyjä: "+merged.changed+" · ennallaan: "+merged.unchanged+(merged.refreshed?" (hakuaika päivitetään "+merged.refreshed+" päivälle)":"")+(parsedFiles.some(p=>p.training)?"\nUusia harjoituksia: "+training.added+" · päivitettyjä: "+training.changed+" · ennallaan: "+training.unchanged+(training.refreshed?" (hakuaika päivitetään "+training.refreshed+" harjoitukselle)":""):"")+(training.repaired?"\nKorjattuja vanhempia lajitietoja: "+training.repaired:"")+(training.catalogChanged?"\nLajiluettelo päivitetty.":"");
     if(!merged.updated&&!training.updated){showV4ImportResult(parsedFiles,counts+"\nTunnistetut tiedot jo tallessa.");return}
@@ -715,7 +715,7 @@ $("v4Import").addEventListener("click",async()=>{
     if(session!==current||!deadlineCheck())return;
     if(await saveData(training.data,current)){showV4ImportResult(parsedFiles,"V4-tuonti valmis. "+counts+"\nTiedot tallennettu salattuna.");toast("V4-tiedot tallennettu salattuna.")}
     else if(session===current)showV4ImportResult(parsedFiles,"Tallennus epäonnistui. Yritä uudelleen.");
-  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.16.0: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
+  }catch(err){if(session===current)showV4ImportResult(parsedFiles,"V4-tarkistus 2.16.1: tuonti epäonnistui: "+(err?.message||"Tiedostomuoto ei kelpaa."))}
   finally{mutationBusy=false;clearV4Import()}
 });
 function clearNutritionImport(){
@@ -1184,16 +1184,35 @@ function zoneSummary(start,end){
 function zoneCoverage(z){
   return z.covered+"/"+z.expected+" harjoituksesta sykealueaikaa · "+formatZoneTime(z.total)+(z.mixed?" · Eri sykerajoja tai laskentatapoja.":"")+(z.outside>0?" · Alueiden ulkopuolella "+formatZoneTime(z.outside)+" (ei mukana jakaumassa).":"");
 }
-function zonePanel(z){
-  let html='<article class="card"><h3>Harjoitusten sykealueet</h3>';
-  if(!z.percent)return html+'<p class="muted">Ei tallennettua sykealueaikaa. Tietoja voi täydentää Omat tiedot -näkymässä.</p><p class="fineprint">'+escapeHtml(zoneCoverage(z))+'</p></article>';
-  html+='<p class="muted">Osuus viidelle sykealueelle kirjatusta ajasta</p><div class="summary-zone-stack" role="img" aria-label="'+escapeHtml(z.percent.map((v,i)=>"Alue "+(i+1)+": "+display(v,"%")).join(", "))+'">'+z.percent.map((v,i)=>'<span style="width:'+v+'%;background:'+consumerColors[i]+'"></span>').join("")+'</div>';
-  html+=z.percent.map((v,i)=>'<div class="summary-zone-row"><span class="summary-zone-dot" style="background:'+consumerColors[i]+'"></span><span>'+(i+1)+' · '+consumerZoneNames[i]+'</span><strong>'+display(v,"%")+'</strong><span class="zone-time">'+formatZoneTime(z.seconds[i])+'</span></div>').join("");
-  return html+'<p class="fineprint">'+escapeHtml(zoneCoverage(z))+'</p></article>';
+function annualDetails(label,content){
+  return '<details class="annual-details"><summary>'+escapeHtml(label)+'</summary>'+content+'</details>';
 }
-function sportPanel(s){
+function annualNote(content){return '<p class="fineprint annual-warning">'+escapeHtml(content)+'</p>';}
+function annualMetric(label,value,note="",color=""){
+  return '<div class="nutrition-metric annual-metric"'+(color?' style="background-color:'+color+'"':'')+'><small>'+escapeHtml(label)+'</small><strong>'+escapeHtml(value)+'</strong>'+(note?'<small>'+escapeHtml(note)+'</small>':"")+'</div>';
+}
+function annualGrid(cards){return '<div class="annual-grid">'+cards.join("")+'</div>';}
+function zonePanel(z,compact=false){
+  let html='<article class="card"><h3>Harjoitusten sykealueet</h3>';
+  if(!z.percent)return html+(compact?annualNote("Ei tallennettua sykealueaikaa.")+annualDetails("Lisätiedot",'<p class="fineprint">'+escapeHtml(zoneCoverage(z))+' Tietoja voi täydentää Omat tiedot -näkymässä.</p>'):'<p class="muted">Ei tallennettua sykealueaikaa. Tietoja voi täydentää Omat tiedot -näkymässä.</p><p class="fineprint">'+escapeHtml(zoneCoverage(z))+'</p>')+'</article>';
+  html+=(compact?"":'<p class="muted">Osuus viidelle sykealueelle kirjatusta ajasta</p>')+'<div class="summary-zone-stack" role="img" aria-label="'+escapeHtml(z.percent.map((v,i)=>"Alue "+(i+1)+": "+display(v,"%")).join(", "))+'">'+z.percent.map((v,i)=>'<span style="width:'+v+'%;background:'+consumerColors[i]+'"></span>').join("")+'</div>';
+  html+=z.percent.map((v,i)=>'<div class="summary-zone-row"><span class="summary-zone-dot" style="background:'+consumerColors[i]+'"></span><span>'+(i+1)+' · '+consumerZoneNames[i]+'</span><strong>'+display(v,"%")+'</strong><span class="zone-time">'+formatZoneTime(z.seconds[i])+'</span></div>').join("");
+  const coverage='<p class="fineprint">'+escapeHtml(zoneCoverage(z))+'</p>';
+  const warning=compact&&(z.covered<z.expected||z.mixed||z.outside>0)?annualNote([z.covered<z.expected?"Sykealueajat "+z.covered+"/"+z.expected+" harjoituksesta.":"",z.mixed?"Eri sykerajoja tai laskentatapoja.":"",z.outside>0?"Osa ajasta sykealueiden ulkopuolella.":""].filter(Boolean).join(" ")):"";
+  return html+warning+(compact?annualDetails("Lisätiedot",'<p class="fineprint">Osuus viidelle sykealueelle kirjatusta ajasta.</p>'+coverage):coverage)+'</article>';
+}
+function sportPanel(s,compact=false){
   const total=s.sports.reduce((n,x)=>n+x.count,0);
-  return '<article class="card"><h3>Harjoitukset lajeittain</h3>'+(total?s.sports.map(x=>'<div class="summary-sport"><span>'+escapeHtml(x.name)+'</span><strong>'+x.count+' kpl</strong><div class="summary-sport-track"><i style="width:'+100*x.count/total+'%"></i></div></div>').join("")+'<p class="fineprint">Palkit: osuus '+total+' kirjatusta harjoituksesta.</p>':'<p class="muted">Ei kirjattuja harjoituksia.</p>')+'</article>';
+  const rows=list=>list.map(x=>'<div class="summary-sport"><span>'+escapeHtml(x.name)+'</span><strong>'+x.count+' kpl</strong><div class="summary-sport-track"><i style="width:'+100*x.count/total+'%"></i></div></div>').join("");
+  const note='<p class="fineprint">Palkit: osuus '+total+' kirjatusta harjoituksesta.</p>';
+  let content='<p class="muted">Ei kirjattuja harjoituksia.</p>';
+  if(total){
+    if(compact){
+      const sorted=[...s.sports].sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,"fi")),rest=sorted.slice(6);
+      content=rows(sorted.slice(0,6))+(rest.length?'<details class="annual-details annual-more-sports"><summary><span class="annual-when-closed">Näytä '+rest.length+' muuta lajia</span><span class="annual-when-open">Piilota muut lajit</span></summary>'+rows(rest)+'</details>':"")+annualDetails("Lisätiedot",note);
+    }else content=rows(s.sports)+note;
+  }
+  return '<article class="card"><h3>Harjoitukset lajeittain</h3>'+content+'</article>';
 }
 function pairHtml(labelA,valueA,labelB,valueB){
   return '<div class="summary-pair"><div><span class="summary-label">'+labelA+'</span><strong class="summary-big">'+valueA+'</strong></div><div><span class="summary-label">'+labelB+'</span><strong class="summary-big">'+valueB+'</strong></div></div>';
@@ -1210,20 +1229,25 @@ function renderConsumerSummary(period){
   const note='<p class="muted">'+niceDate(p.start)+' – '+niceDate(p.end)+(p.ongoing?' · Keskeneräinen jakso':'')+'</p>';
   const durationKnown=m.durationMin.n===m.durationMin.expected;
   const summaryNote='<p class="fineprint">Harjoitukset: kirjatut suoritukset · kesto tiedossa '+m.durationMin.n+'/'+m.durationMin.expected+'.'+(durationKnown?'':' Kesto on vajaa.')+'</p>';
-  const goal='<div class="summary-goal"><span>Aktiivisuustavoite / päivä<br><small>Korjattu arvio</small></span><strong>'+consumerFormat("v4Goal",m.v4Goal.avg)+'</strong></div><p class="fineprint">'+escapeHtml(goalNote(m.v4Goal))+'</p>';
-  let html=note;
+  let html=monthly?note:p.ongoing?annualNote("Kuluva vuosi · jakso "+niceDate(p.start)+" – "+niceDate(p.end)):"";
   if(monthly){
     if(comparison.matched)html+='<p class="fineprint">Keskeneräistä kuukautta verrataan edellisten kuukausien vastaaviin kalenteripäiviin (lyhyempi kuukausi rajataan loppuunsa).</p>';
     html+='<article class="card"><h3>Aktiivisuustavoite</h3>'+heroHtml(consumerFormat("v4Goal",m.v4Goal.avg),"Päiväkeskiarvo · korjattu MET-arvio")+comparisonHtml("v4Goal",p,comparison)+'<div class="summary-subline"><span>Aktiivinen aika (MET-arvio)</span><strong>'+duration(m.v4ActiveMin.total)+'</strong></div><div class="summary-subline"><span>Keskimäärin / päivä</span><strong>'+duration(m.v4ActiveMin.avg)+'</strong></div><p class="fineprint">'+escapeHtml(goalNote(m.v4Goal))+' · Aktiivisen ajan kattavuus: '+escapeHtml(v4Note(m.v4ActiveMin))+'</p></article>';
     html+='<article class="card"><h3>Askeleet</h3>'+heroHtml(whole(m.steps.avg),"Keskimäärin / päivä")+comparisonHtml("steps",p,comparison)+'<div class="summary-subline"><span>Askeleet yhteensä</span><strong>'+whole(m.steps.total)+'</strong></div><p class="fineprint">'+m.steps.coverageN+'/'+m.steps.expected+' päivää'+(m.steps.estimated?' · '+m.steps.estimated+' arviota':'')+(m.steps.correctedMonths?' · Flow-summa':'')+'</p></article>';
     html+='<article class="card"><h3>Harjoitukset</h3>'+pairHtml("Harjoituksia",consumerFormat("count",m.count.total),"Kokonaiskesto",duration(m.durationMin.total))+'<h4 class="summary-compare-title">Harjoitusmäärän vertailu</h4>'+comparisonHtml("count",p,comparison)+'<h4 class="summary-compare-title">Harjoituskeston vertailu</h4>'+comparisonHtml("durationMin",p,comparison)+summaryNote+'</article>';
   }else{
-    html+='<article class="card"><h3>Aktiivinen aika (MET-arvio)</h3>'+pairHtml("Vuoden aikana",duration(m.v4ActiveMin.total),"Keskimäärin / päivä",duration(m.v4ActiveMin.avg))+goal+'<p class="fineprint">Aktiivisen ajan kattavuus: '+escapeHtml(v4Note(m.v4ActiveMin))+'</p></article>';
-    html+='<article class="card"><h3>Askeleet</h3>'+pairHtml("Vuoden aikana",whole(m.steps.total),"Keskimäärin / päivä",whole(m.steps.avg))+'<p class="fineprint">'+m.steps.coverageN+'/'+m.steps.expected+' päivää'+(m.steps.estimated?' · '+m.steps.estimated+' arviota':'')+(m.steps.correctedMonths?' · Flow-summa '+m.steps.correctedMonths+' kk':'')+'</p></article>';
-    html+='<article class="card"><h3>Harjoitukset</h3>'+pairHtml("Harjoituksia",consumerFormat("count",m.count.total),"Kokonaiskesto",duration(m.durationMin.total))+summaryNote+'</article>';
+    const active=m.v4ActiveMin,g=m.v4Goal,steps=m.steps;
+    const activeWarnings=[!R.v4Comparable(active)?"Aktiivinen aika: vajaa aineisto.":"",g.n<g.expected||g.partial?"Aktiivisuustavoite: vajaa aineisto.":""].filter(Boolean).join(" ");
+    html+='<article class="card"><h3>Aktiivisuus</h3>'+annualGrid([
+      annualMetric("Aktiivinen aika (MET-arvio)",duration(active.total),active.avg==null?"":duration(active.avg)+" / pv"),
+      annualMetric("Aktiivisuustavoite / päivä",consumerFormat("v4Goal",g.avg),g.estimated?"Sisältää MET-arvioita":"")
+    ])+(activeWarnings?annualNote(activeWarnings):"")+annualDetails("Lisätiedot",'<p class="fineprint">Aktiivisuustavoite: '+escapeHtml(goalNote(g))+' · tarvittaessa korjattu MET-arvio.</p><p class="fineprint">Aktiivisen ajan kattavuus: '+escapeHtml(v4Note(active))+'</p>')+'</article>';
+    html+='<article class="card"><h3>Askeleet</h3>'+annualGrid([annualMetric("Yhteensä",whole(steps.total)),annualMetric("Keskimäärin / päivä",whole(steps.avg))])+(steps.coverageN<steps.expected?annualNote("Vajaa aineisto: "+steps.coverageN+"/"+steps.expected+" päivää."):"")+annualDetails("Lisätiedot",'<p class="fineprint">'+steps.coverageN+'/'+steps.expected+' päivää'+(steps.estimated?' · '+steps.estimated+' arviota':'')+(steps.correctedMonths?' · Flow-summa '+steps.correctedMonths+' kk':'')+'</p>')+'</article>';
+    html+='<article class="card"><h3>Harjoitukset</h3>'+annualGrid([annualMetric("Harjoituksia",consumerFormat("count",m.count.total)),annualMetric("Kokonaiskesto",duration(m.durationMin.total))])+(!durationKnown?annualNote("Kesto tiedossa "+m.durationMin.n+"/"+m.durationMin.expected+" harjoituksesta."):"")+annualDetails("Lisätiedot",summaryNote)+'</article>';
   }
-  html+=zonePanel(zoneSummary(p.start,p.end))+sportPanel(p.data)+bodySummaryPanel(p.start,p.end);
-  html+='<p class="fineprint">Päiväkeskiarvot perustuvat saatavilla oleviin päiviin; Flow-kuukausisummat koko kuukauteen. '+(monthly?"Kolmen kuukauden päiväkeskiarvot painotetaan tunnetuilla päivillä; harjoitusmäärä ja kesto ovat kuukausikeskiarvoja. Jos jokin vertailukuukausi puuttuu, kolmen kuukauden vertailua ei lasketa. Muutokset lasketaan pyöristämättömistä arvoista. ":"")+'Puuttuvaa mittausta ei tulkita nollaksi.</p>';
+  html+=zonePanel(zoneSummary(p.start,p.end),!monthly)+sportPanel(p.data,!monthly)+bodySummaryPanel(p.start,p.end,!monthly);
+  const calculationNote='<p class="fineprint">Päiväkeskiarvot perustuvat saatavilla oleviin päiviin; Flow-kuukausisummat koko kuukauteen. '+(monthly?"Kolmen kuukauden päiväkeskiarvot painotetaan tunnetuilla päivillä; harjoitusmäärä ja kesto ovat kuukausikeskiarvoja. Jos jokin vertailukuukausi puuttuu, kolmen kuukauden vertailua ei lasketa. Muutokset lasketaan pyöristämättömistä arvoista. ":"")+'Puuttuvaa mittausta ei tulkita nollaksi.</p>';
+  html+=monthly?calculationNote:annualDetails("Laskentaperusteet",calculationNote);
   target.innerHTML=html;
 }
 function moveConsumerPeriod(period,delta){
@@ -1288,11 +1312,11 @@ function renderConsumerTrends(){
   $("trendRange").value=trendSelection;
   const codeVersion=$("trendCodeVersion");
   if(typeof R.metDistribution!=="function"||!R.Body){
-    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.16.0).";
+    if(codeVersion)codeVersion.textContent="Ohjelmatiedostojen versiot eivät täsmää (2.16.1).";
     $("trendContent").innerHTML='<p class="muted">Tarkista, että kaikki päivitystiedostot on julkaistu. Sulje sovellus ja avaa uudelleen. Älä poista sivustotietoja.</p>';
     return;
   }
-  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.16.0 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
+  if(codeVersion)codeVersion.textContent="Kuvaajakoodi 2.16.1 · 7 mittaria + 4 kehon mittaria + 2 ravitsemusmittaria (13 yhteensä)";
   const period=trendSelection==="year"?"year":"month",h=R.historySeries(period,localDaily,localWorkouts,R.localToday(),localCorrections);
   const target=$("trendContent");if(!h.periods.length){target.innerHTML='<article class="card"><p class="muted">Ei vielä omia tietoja.</p></article>';return;}
   let periods=h.periods;
@@ -1725,9 +1749,25 @@ $("bodyHistory").addEventListener("click",e=>{
   if(edit&&requestBodyDate(edit.dataset.bodyEdit)){if(typeof $("bodyForm").scrollIntoView==="function")$("bodyForm").scrollIntoView({block:"start"});}
   if(del&&allowBodyDateChange())return saveBody({key:"body-"+del.dataset.bodyDelete},true);
 });
-function bodySummaryPanel(start,end){
+function bodySummaryPanel(start,end,compact=false){
   const all=B.at(localBody,end);
   if(!Object.keys(all).length)return '<article class="card"><h3>Kehon mittaukset</h3><p class="muted">Ei mittaustietoja tähän ajankohtaan mennessä.</p></article>';
+  if(compact){
+    const keys=["weight","bmi","waist","whtr"],cards=[],details=[];
+    const bmiColor=B.classification("bmi",all.bmi?.value)?.color||"";
+    for(const k of keys){
+      const s=B.summary(localBody,k,start,end),m=s.latest,ref=bodyRefText(k,m,all);
+      const color=!m?"":k==="weight"||k==="bmi"?bmiColor:k==="whtr"&&all.bmi&&all.bmi.value<35?B.classification(k,m.value)?.color||"":"";
+      const sourceDate=k==="bmi"?m?.weightDate:k==="whtr"?m?.waistDate:m?.date;
+      const historical=m&&(sourceDate<start||m.date<start);
+      const change=s.change==null?"—":(s.change>0?"+":"")+bodyFmt(k,s.change);
+      const label=escapeHtml(B.names[k]);
+      cards.push('<div class="nutrition-metric annual-body-metric" data-body-metric="'+k+'"'+(color?' style="background-color:'+color+'"':'')+'><small>'+label+'</small><strong>'+bodyFmt(k,m?.value)+'</strong>'+(historical?'<small>'+escapeHtml("Mitattu "+niceDate(sourceDate))+'</small>':"")+'<div class="annual-body-stats"><small>Keskiarvo</small><b>'+bodyFmt(k,s.avg)+'</b><small>Muutos</small><b>'+change+'</b></div></div>');
+      details.push('<div class="annual-body-detail"><strong>'+label+'</strong><p class="fineprint">'+escapeHtml(bodySource(k,m))+' · '+s.n+' mittausta jaksolla'+(s.change!=null&&s.baselineDate?' · vertailu '+niceDate(s.baselineDate):"")+(ref?' · '+escapeHtml(ref):"")+'</p></div>');
+    }
+    const note='<p class="fineprint">Viimeisin arvo jakson loppuun mennessä. Keskiarvo todellisista mittauksista. Muutos edeltävästä mittauksesta (tai jakson ensimmäisestä) jakson viimeiseen arvoon.</p>';
+    return '<article class="card"><h3>Kehon mittaukset</h3>'+annualGrid(cards)+annualDetails("Mittauspäivät ja lisätiedot",note+details.join(""))+'</article>';
+  }
   return '<article class="card"><h3>Kehon mittaukset</h3><p class="fineprint">Viimeisin arvo jakson loppuun mennessä, keskiarvo todellisista mittauksista. Muutos edeltävästä mittauksesta (tai jakson ensimmäisestä) jakson viimeiseen arvoon.</p>'+bodyKeys.map(k=>{
     const s=B.summary(localBody,k,start,end),ref=bodyRefText(k,s.latest,all);
     return '<div class="body-summary-item"><strong>'+B.names[k]+'</strong><div class="summary-pair"><div><span class="summary-label">Viimeisin</span><strong>'+bodyFmt(k,s.latest?.value)+'</strong><small>'+escapeHtml(bodySource(k,s.latest))+'</small></div><div><span class="summary-label">Keskiarvo</span><strong>'+bodyFmt(k,s.avg)+'</strong><small>'+s.n+' mittausta jaksolla</small></div></div><p class="fineprint">Muutos: '+(s.change==null?"—":(s.change>0?"+":"")+bodyFmt(k,s.change))+(s.change!=null&&s.baselineDate?" · vertailu "+niceDate(s.baselineDate):"")+(ref?" · "+escapeHtml(ref):"")+'</p></div>';

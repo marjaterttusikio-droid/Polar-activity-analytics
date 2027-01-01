@@ -1,6 +1,6 @@
-# Polar Activity Analytics 2.16.1
+# Polar Activity Analytics 2.16.2
 
-Androidin selaimessa toimivan PWA:n päivitys versioon 2.16.1. Olemassa oleva
+Androidin selaimessa toimivan PWA:n päivitys versioon 2.16.2. Olemassa oleva
 IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 
 ## Päivitä GitHub Pages Androidilla
@@ -10,8 +10,20 @@ IndexedDB, salaus, salasana ja 15 minuutin automaattinen lukitus säilyvät.
 3. Avaa GitHubissa nykyisen varsinaisen Polar Activity Analytics -sovelluksen
    repository (ei polar-v4-test). Valitse Code → Add file → Upload files.
 4. Valitse puretun kansion kaikki 12 tiedostoa ja Commit changes.
-5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.16.1.
+5. Odota julkaisua. Avaa vanha sovellusosoite uudelleen; tarkista versio 2.16.2.
    Älä tyhjennä selaimen sivustotietoja, koska silloin paikallinen data voi kadota.
+
+## Uutta 2.16.2 – vuosiyhteenvedon tavoitteet
+
+- Aktiivisuustavoitteen ja askelten päiväkeskiarvon laatikoissa näkyy
+  nykyinen oma tavoite. Vaaleanvihreä tausta, kun näytetty kokonaisluku
+  saavuttaa tavoitteen. Puuttuva arvo pysyy neutraalina; kattavuustiedot
+  ja varoitukset säilyvät. Vuosien vertailu käyttää nykyisiä tavoiteasetuksia.
+- Painon ja BMI:n laatikoissa näkyy nykyinen tavoite neutraalina
+  vertailutietona. Luokitteluvärejä ei muuteta.
+- Kehon mittauksissa näytetään viimeisin arvo ja vuoden keskiarvo.
+  Muutosluku ja sen vertailupäivä poistetaan vain vuosiyhteenvedosta.
+- Muut näkymät, tallennus sekä laskentaperusteet säilyvät.
 
 ## Uutta 2.16.1 – tiiviimpi vuosiyhteenveto
 
